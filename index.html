@@ -330,6 +330,39 @@
     .cal-cat-row { display: flex; align-items: center; justify-content: center; gap: 3.5px; min-height: 8px; }
     .cal-cat-dot { width: 8px; height: 8px; border-radius: 50%; }
     .cal-weight-mini { font-size: 11px; color: var(--text-secondary); font-weight: 800; margin-top: auto; padding-top: 3px; }
+    .cal-day.daily-mode .cal-cat-rows { margin-top: 5px; gap: 4px; }
+    .cal-day.daily-mode .cal-cat-dot { width: 9px; height: 9px; }
+    .cal-day.fasting-mode { min-height: 98px; }
+    .cal-fast-metrics {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      width: 100%; margin-top: 2px;
+    }
+    .cal-metric-w {
+      font-size: 11px; font-weight: 800; color: var(--text-primary);
+      line-height: 1.15; white-space: nowrap;
+    }
+    .cal-metric-water {
+      font-size: 10.5px; font-weight: 800; color: #0ea5e9;
+      line-height: 1.15; white-space: nowrap;
+    }
+    .cal-metric-diff {
+      font-size: 9.5px; font-weight: 800; line-height: 1.1; white-space: nowrap;
+    }
+    .cal-metric-diff.down { color: var(--green); }
+    .cal-metric-diff.up { color: var(--red); }
+    .cal-metric-diff.flat { color: var(--text-muted); }
+    .cal-metric-diff.water-up { color: #0284c7; }
+    .cal-metric-diff.water-down { color: var(--amber); }
+    .cal-month-summary {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+      margin-bottom: 10px;
+    }
+    .cal-month-stat {
+      background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 6px; text-align: center;
+    }
+    .cal-month-stat-val { font-size: 13.5px; font-weight: 900; color: var(--text-primary); }
+    .cal-month-stat-lbl { font-size: 10.5px; font-weight: 700; color: var(--text-muted); margin-top: 1px; }
 
     .legend-row {
       display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px;
@@ -471,7 +504,7 @@
 
     /* Bulk Table */
     .bulk-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
-    .bulk-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
+    .bulk-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 860px; }
     .bulk-table th, .bulk-table td { border: 1px solid var(--border); padding: 4px; text-align: center; }
     .bulk-table th { background: var(--bg-subtle); font-weight: 800; position: sticky; top: 0; }
     .bulk-table input {
@@ -494,6 +527,11 @@
       .cal-day-num { font-size: 15px; }
       .cal-fast-mini { font-size: 10.5px; padding: 1px 4px; }
       .cal-cat-dot { width: 7.5px; height: 7.5px; }
+      .cal-day.daily-mode .cal-cat-dot { width: 8px; height: 8px; }
+      .cal-day.fasting-mode { min-height: 92px; }
+      .cal-metric-w { font-size: 10px; }
+      .cal-metric-water { font-size: 9.5px; }
+      .cal-metric-diff { font-size: 8.5px; }
       .cal-weight-mini { font-size: 10px; }
       .cal-select { font-size: 13.5px; padding: 6px 8px; }
     }
@@ -684,7 +722,10 @@
                 <span>⏱️ 단식시간</span>
                 <button class="metric-mini-btn accent" onclick="openFastModal()">+ 추가</button>
               </div>
-              <div class="daily-metric-val" id="dayFastSummaryVal">0.0h</div>
+              <div style="display:flex; align-items:baseline; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <div class="daily-metric-val" id="dayFastSummaryVal">0.0h</div>
+                <span id="dayFastDayBadge" style="font-size:11.5px; font-weight:800; color:var(--accent);"></span>
+              </div>
             </div>
 
             <div class="daily-metric-box">
@@ -733,6 +774,11 @@
 
       <!-- TAB 3: CALENDAR -->
       <section class="tab-pane" id="tab-calendar">
+        <div class="seg-tabs">
+          <button class="seg-tab active" id="segBtnCalDaily" onclick="switchCalendarSub('daily')">🍽️ 일일식단 · 생활기록</button>
+          <button class="seg-tab" id="segBtnCalFasting" onclick="switchCalendarSub('fasting')">⏱️ 단식 (시간·체중·수분)</button>
+        </div>
+
         <div class="card">
           <div class="cal-header-bar">
             <div style="display:flex; align-items:center; gap:5px;">
@@ -743,6 +789,8 @@
             </div>
             <button class="pill-btn accent" onclick="jumpToToday()">오늘</button>
           </div>
+
+          <div id="calMonthSummary" class="cal-month-summary" style="display:none;"></div>
 
           <div class="cal-weekdays">
             <div style="color:var(--red);">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div style="color:var(--blue);">토</div>
@@ -803,9 +851,9 @@
 
           <!-- 3 Key Stat Cards -->
           <div class="card">
-            <div class="card-title"><span>⏱️ 단식 핵심 통계</span></div>
+            <div class="card-title"><span>⏱️ 단식 핵심 통계</span><span class="pill-btn accent" id="stFastDaysBadge">총 단식 일수 0일</span></div>
             <div class="stat-grid-3">
-              <div class="stat-box"><div class="stat-val" id="stFastCount">0회</div><div class="stat-lbl">총 단식 (달성률 <span id="stFastRate">0%</span>)</div></div>
+              <div class="stat-box"><div class="stat-val" id="stFastCount">0일</div><div class="stat-lbl">단식 일수 (<span id="stFastSessions">0회</span> · 달성 <span id="stFastRate">0%</span>)</div></div>
               <div class="stat-box"><div class="stat-val" id="stFastAvg">0.0h</div><div class="stat-lbl">평균 (최장 <span id="stFastMax">0h</span>)</div></div>
               <div class="stat-box"><div class="stat-val" id="stFastStreak">0일</div><div class="stat-lbl">연속 (최장 <span id="stFastMaxStreak">0일</span>)</div></div>
             </div>
@@ -1035,14 +1083,40 @@
         <!-- Sub 2: Bulk Import (2023~2099) -->
         <div id="sub-import" style="display:none;">
           <div class="card">
-            <div class="card-title"><span>① CSV 파일 일괄 업로드</span></div>
+            <div class="card-title"><span>🎯 신체 · 목표 설정 (대량 입력 연동)</span></div>
             <p style="font-size:12px; color:var(--text-secondary); margin:0 0 10px;">
-              2023년부터 미래 날짜까지 엑셀로 정리한 기록을 한 번에 불러올 수 있습니다.
+              여기서 입력한 신체·목표 설정은 앱 전체와 CSV 양식/내보내기에 함께 저장됩니다.
+            </p>
+            <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:10px;">
+              <div>
+                <label class="field-label" for="bulkHeight">키 (cm)</label>
+                <input type="number" id="bulkHeight" class="input-field" step="0.1" min="50" max="250" value="170" />
+              </div>
+              <div>
+                <label class="field-label" for="bulkTargetWeight">목표 체중 (kg)</label>
+                <input type="number" id="bulkTargetWeight" class="input-field" step="0.1" min="20" max="300" value="65" />
+              </div>
+              <div>
+                <label class="field-label" for="bulkWaterGoal">수분 목표 (ml)</label>
+                <input type="number" id="bulkWaterGoal" class="input-field" step="100" min="200" max="10000" value="2000" />
+              </div>
+              <div>
+                <label class="field-label" for="bulkTargetFastHours">목표 단식시간 (h)</label>
+                <input type="number" id="bulkTargetFastHours" class="input-field" step="1" min="1" max="168" value="16" />
+              </div>
+            </div>
+            <button class="btn-primary" onclick="saveBulkProfileSettings()">💾 신체 · 목표 설정 저장</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>① CSV 파일 일괄 업로드</span></div>
+            <p style="font-size:12px; color:var(--text-secondary); margin:0 0 10px; line-height:1.5;">
+              신체목표설정(<code>#목표설정</code>), <strong>체중·체중변화·단식시간·단식일수</strong>와 식단 기록을 한 번에 불러와 저장합니다. (기존 12열 CSV와 새 14열 CSV 모두 자동 인식)
             </p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <button class="btn-secondary" style="flex:1;" onclick="downloadCsvTemplate()">📄 CSV 양식 다운로드 (예시 포함)</button>
+              <button class="btn-secondary" style="flex:1;" onclick="downloadCsvTemplate()">📄 CSV 양식 다운로드 (목표·예시 포함)</button>
               <select id="csvImportMode" class="cal-select">
-                <option value="merge">병합 추가</option>
+                <option value="merge">병합 · 업데이트</option>
                 <option value="skip">중복 날짜 건너뛰기</option>
                 <option value="overwrite">해당 날짜 덮어쓰기</option>
               </select>
@@ -1051,15 +1125,19 @@
                 <input type="file" accept=".csv,.txt" style="display:none;" onchange="handleCsvFileUpload(event)" />
               </label>
             </div>
+            <div id="csvImportSummary" style="display:none; margin-top:8px; padding:8px 10px; border-radius:9px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:700;"></div>
           </div>
 
           <div class="card">
             <div class="card-title"><span>② 엑셀 · 메모장 직접 붙여넣기</span></div>
-            <p style="font-size:12px; color:var(--text-secondary); margin:0 0 8px;">
-              열 순서: <code>날짜(YYYY-MM-DD), 체중, 단식시간, 수분(ml), 아침, 점심, 저녁, 간식, 운동, 배설, 실수, 메모</code> (탭/쉼표 자동 인식)
+            <p style="font-size:12px; color:var(--text-secondary); margin:0 0 8px; line-height:1.5;">
+              선택 첫 줄: <code>#목표설정, 키(cm), 170, 목표체중(kg), 65, 수분목표(ml), 2000, 목표단식(h), 16</code><br/>
+              열 순서(14열): <code>날짜, 체중(kg), 체중변화(kg), 단식시간(h), 단식일수(일), 수분(ml), 아침, 점심, 저녁, 간식, 운동, 배설, 실수, 메모</code><br/>
+              <span style="color:var(--text-muted);">※ 탭/쉼표, 헤더 행, 단위(kg·h·시간·일차·ml), 날짜 형식(2025.5.1 / 2025-05-01) 자동 인식</span>
             </p>
-            <textarea id="bulkPasteText" class="input-field" placeholder="2023-05-01&#9;68.5&#9;16&#9;2000&#9;사과&#9;현미밥&#9;닭가슴살&#9;&#9;걷기 40분&#9;1회&#9;&#9;컨디션 좋음"></textarea>
+            <textarea id="bulkPasteText" class="input-field" style="min-height:96px;" placeholder="#목표설정,키(cm),170,목표체중(kg),65,수분목표(ml),2000,목표단식(h),16&#10;2023-05-01&#9;68.5&#9;-0.3&#9;16&#9;1&#9;2000&#9;사과&#9;현미밥&#9;닭가슴살&#9;&#9;걷기 40분&#9;1회&#9;&#9;컨디션 좋음"></textarea>
             <button class="btn-primary" style="margin-top:8px;" onclick="importPastedBulkText()">붙여넣은 데이터 일괄 저장</button>
+            <div id="pasteImportSummary" style="display:none; margin-top:8px; padding:8px 10px; border-radius:9px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:700;"></div>
           </div>
 
           <div class="card">
@@ -1070,18 +1148,26 @@
                 <select id="bulkMonthSelect" class="cal-select" onchange="renderBulkTable()"></select>
               </div>
             </div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">
+              💡 체중·체중변화·단식시간(예: 16, 16.5, 16:30)·단식일수(예: 1, 15)가 모두 저장되며, 상단 신체·목표 설정도 함께 저장됩니다.
+            </div>
             <div class="bulk-table-wrap" style="max-height:360px; overflow-y:auto;">
               <table class="bulk-table">
                 <thead>
                   <tr>
-                    <th style="width:52px;">날짜</th><th style="width:56px;">체중</th><th style="width:52px;">단식h</th><th style="width:62px;">수분ml</th>
+                    <th style="width:48px;">날짜</th>
+                    <th style="width:58px;">체중kg</th>
+                    <th style="width:62px;">체중변화</th>
+                    <th style="width:56px;">단식h</th>
+                    <th style="width:56px;">단식일수</th>
+                    <th style="width:64px;">수분ml</th>
                     <th>아침</th><th>점심</th><th>저녁</th><th>간식</th><th>운동</th><th>배설</th><th>실수</th><th>메모</th>
                   </tr>
                 </thead>
                 <tbody id="bulkTableBody"></tbody>
               </table>
             </div>
-            <button class="btn-primary" style="margin-top:10px;" onclick="saveBulkTable()">💾 이 달 표 내용 일괄 저장</button>
+            <button class="btn-primary" style="margin-top:10px;" onclick="saveBulkTable()">💾 이 달 표 내용 + 목표 설정 일괄 저장</button>
           </div>
         </div>
       </section>
@@ -1250,7 +1336,10 @@
       <div style="display:grid; gap:10px; margin-bottom:14px;">
         <div><label class="field-label">시작 시각</label><input type="datetime-local" id="manualFastStart" class="input-field" /></div>
         <div><label class="field-label">종료 시각</label><input type="datetime-local" id="manualFastEnd" class="input-field" /></div>
-        <div><label class="field-label">목표 시간 (h)</label><input type="number" id="manualFastTarget" class="input-field" value="16" min="1" max="168" /></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div><label class="field-label">목표 시간 (h)</label><input type="number" id="manualFastTarget" class="input-field" value="16" min="1" max="168" /></div>
+          <div><label class="field-label">단식 일수 (일차, 선택)</label><input type="number" id="manualFastDayNum" class="input-field" placeholder="자동 계산" min="1" max="9999" /></div>
+        </div>
       </div>
       <button class="btn-primary" onclick="saveManualFast()">단식 기록 저장</button>
     </div>
@@ -1344,7 +1433,9 @@
         fasts: [],
         entries: [],
         dayMemos: {},
-        weights: []
+        weights: [],
+        dayWeightChanges: {},
+        dayFastDays: {}
       };
     }
 
@@ -1352,29 +1443,31 @@
     let selectedDateStr = toDateKey(new Date());
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth() + 1;
+    let calViewMode = 'daily';
     let waterStep = 100;
     let modalWaterStep = 100;
-    let tempPlanId = state.settings.planId;
-    let searchActiveCats = new Set();
-    let pinBuffer = '';
-    let pinMode = 'unlock';
-    let pinFirstEntry = '';
-    let entryTargetDate = selectedDateStr;
-    let isColorSettingsOpen = false;
+    let entryModalTargetDate = selectedDateStr;
+    let selectedPlanIdInModal = state.settings.planId || '16:8';
     let statsPeriodMode = 'month';
     let searchPeriodMode = 'all';
+    let searchActiveCats = new Set();
+    let isColorSettingsOpen = false;
+    let pinMode = 'unlock';
+    let pinBuffer = '';
+    let pinFirstEntry = '';
     let confirmCallback = null;
     let toastTimer = null;
 
     /* =========================================================
-       Storage & Helpers
+       Core State, Storage & Utility Helpers
        ========================================================= */
     function loadState() {
+      const def = createDefaultState();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        const def = createDefaultState();
         if (!raw) return def;
         const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return def;
         return {
           settings: Object.assign({}, def.settings, parsed.settings || {}, {
             colors: Object.assign({}, getDefaultColors(), (parsed.settings && parsed.settings.colors) || {})
@@ -1382,11 +1475,13 @@
           activeFast: parsed.activeFast || null,
           fasts: Array.isArray(parsed.fasts) ? parsed.fasts : [],
           entries: Array.isArray(parsed.entries) ? parsed.entries : [],
-          dayMemos: parsed.dayMemos || {},
-          weights: Array.isArray(parsed.weights) ? parsed.weights : []
+          dayMemos: (parsed.dayMemos && typeof parsed.dayMemos === 'object') ? parsed.dayMemos : {},
+          weights: Array.isArray(parsed.weights) ? parsed.weights : [],
+          dayWeightChanges: (parsed.dayWeightChanges && typeof parsed.dayWeightChanges === 'object') ? parsed.dayWeightChanges : {},
+          dayFastDays: (parsed.dayFastDays && typeof parsed.dayFastDays === 'object') ? parsed.dayFastDays : {}
         };
       } catch (e) {
-        return createDefaultState();
+        return def;
       }
     }
 
@@ -1394,8 +1489,12 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        showToast('저장 공간이 부족할 수 있습니다. JSON 백업을 권장합니다.');
+        showToast('저장 공간이 부족하여 일부 데이터를 저장하지 못했습니다');
       }
+    }
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     }
 
     function toDateKey(d) {
@@ -1406,19 +1505,23 @@
       return `${y}-${m}-${day}`;
     }
 
-    function toTimeHM(d) {
-      const dt = (d instanceof Date) ? d : new Date(d);
-      return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
-    }
-
     function toDateTimeLocal(ms) {
-      const d = new Date(ms);
-      return `${toDateKey(d)}T${toTimeHM(d)}`;
+      const dt = new Date(ms);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const mm = String(dt.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${d}T${hh}:${mm}`;
     }
 
     function formatShortDateTime(ms) {
-      const d = new Date(ms);
-      return `${d.getMonth() + 1}/${d.getDate()} ${toTimeHM(d)}`;
+      const dt = new Date(ms);
+      const m = dt.getMonth() + 1;
+      const d = dt.getDate();
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const mm = String(dt.getMinutes()).padStart(2, '0');
+      return `${m}/${d} ${hh}:${mm}`;
     }
 
     function formatHMS(ms) {
@@ -1430,68 +1533,12 @@
     }
 
     function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
-    }
-
-    function getCat(id) {
-      return CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
-    }
-
-    function getCatColor(id) {
-      return (state.settings.colors && state.settings.colors[id]) || getCat(id).defaultColor;
-    }
-
-    function getCurrentTargetHours() {
-      if (state.settings.planId === 'custom') return Math.max(1, Number(state.settings.customHours) || 16);
-      const p = FAST_PLANS.find(x => x.id === state.settings.planId);
-      return p ? p.hours : 16;
-    }
-
-    function getCurrentPlanName() {
-      if (state.settings.planId === 'custom') return `사용자 지정 (${getCurrentTargetHours()}시간)`;
-      const p = FAST_PLANS.find(x => x.id === state.settings.planId);
-      return p ? p.name : '16:8 간헐적 단식';
-    }
-
-    function uid() {
-      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
-    }
-
-    function getDayWaterTotal(dateStr) {
-      return state.entries
-        .filter(e => e.date === dateStr && e.category === 'water')
-        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    }
-
-    function getDayFasts(dateStr) {
-      return state.fasts.filter(f => toDateKey(new Date(f.endMs)) === dateStr);
-    }
-
-    function getDayFastHours(dateStr) {
-      const ms = getDayFasts(dateStr).reduce((sum, f) => sum + Math.max(0, (f.endMs - f.startMs)), 0);
-      return ms / 3600000;
-    }
-
-    function getDayWeight(dateStr) {
-      const w = state.weights.find(x => x.date === dateStr);
-      return w ? Number(w.kg) : null;
-    }
-
-    function getLatestWeight() {
-      if (!state.weights.length) return null;
-      const sorted = [...state.weights].sort((a, b) => b.date.localeCompare(a.date));
-      return sorted[0];
-    }
-
-    function calcBmi(kg) {
-      const h = Number(state.settings.height) || 170;
-      if (!kg || !h) return null;
-      const bmi = kg / ((h / 100) * (h / 100));
-      let label = '정상';
-      if (bmi < 18.5) label = '저체중';
-      else if (bmi >= 25) label = '비만';
-      else if (bmi >= 23) label = '과체중';
-      return { val: bmi.toFixed(1), label };
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function showToast(msg) {
@@ -1500,7 +1547,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
     function openModal(id) {
@@ -1513,64 +1560,243 @@
       if (el) el.classList.remove('open');
     }
 
-    function showConfirmModal(title, msg, onConfirm, isDanger = false) {
+    function showConfirmModal(title, msg, onOk, isDanger = false) {
       document.getElementById('confirmModalTitle').textContent = title;
       document.getElementById('confirmModalMsg').textContent = msg;
       const okBtn = document.getElementById('confirmOkBtn');
       okBtn.className = isDanger ? 'btn-danger' : 'btn-primary';
-      confirmCallback = onConfirm;
+      confirmCallback = onOk;
       openModal('confirmModal');
     }
 
-    function resolveConfirmModal(accepted) {
+    function resolveConfirmModal(confirmed) {
       closeModal('confirmModal');
       const cb = confirmCallback;
       confirmCallback = null;
-      if (accepted && typeof cb === 'function') cb();
+      if (confirmed && typeof cb === 'function') cb();
+    }
+
+    function getCat(id) {
+      return CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
+    }
+
+    function getCatColor(id) {
+      return (state.settings.colors && state.settings.colors[id]) || getCat(id).defaultColor;
+    }
+
+    function getCurrentPlan() {
+      return FAST_PLANS.find(p => p.id === state.settings.planId) || FAST_PLANS[2];
+    }
+
+    function getCurrentTargetHours() {
+      const plan = getCurrentPlan();
+      if (plan.id === 'custom') return Math.max(1, Math.min(168, Number(state.settings.customHours) || 16));
+      return plan.hours;
+    }
+
+    function applyTargetFastHoursSetting(hours) {
+      const h = Math.max(1, Math.min(168, Math.round(Number(hours) || 16)));
+      const preset = FAST_PLANS.find(p => p.id !== 'custom' && p.hours === h);
+      if (preset) {
+        state.settings.planId = preset.id;
+      } else {
+        state.settings.planId = 'custom';
+        state.settings.customHours = h;
+      }
+      if (state.activeFast) {
+        state.activeFast.targetHours = h;
+      }
     }
 
     /* =========================================================
-       Navigation, Theme & Widget Mode
+       Flexible Parsers (Dates, Numbers, Durations, Water)
+       ========================================================= */
+    function parseFlexibleDate(raw) {
+      const s = String(raw == null ? '' : raw).replace(/^\uFEFF/, '').trim();
+      if (!s) return null;
+      let y, m, d;
+      let match = s.match(/^(\d{4})[.\-\/년\s]+(\d{1,2})[.\-\/월\s]+(\d{1,2})/);
+      if (match) {
+        y = parseInt(match[1], 10);
+        m = parseInt(match[2], 10);
+        d = parseInt(match[3], 10);
+      } else if (/^\d{8}$/.test(s)) {
+        y = parseInt(s.slice(0, 4), 10);
+        m = parseInt(s.slice(4, 6), 10);
+        d = parseInt(s.slice(6, 8), 10);
+      } else {
+        return null;
+      }
+      if (y < 2023 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+      const dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function parseFlexibleNumber(raw) {
+      const s = String(raw == null ? '' : raw).replace(/,/g, '').trim();
+      if (!s) return NaN;
+      const m = s.match(/[+\-]?\d+(?:\.\d+)?/);
+      return m ? parseFloat(m[0]) : NaN;
+    }
+
+    function parseDurationHours(raw) {
+      const s = String(raw == null ? '' : raw).replace(/,/g, '').trim();
+      if (!s) return NaN;
+      // HH:MM format (e.g. 16:30)
+      const colonMatch = s.match(/^(\d{1,3})\s*:\s*(\d{1,2})$/);
+      if (colonMatch) {
+        return parseInt(colonMatch[1], 10) + (parseInt(colonMatch[2], 10) / 60);
+      }
+      // Korean "16시간 30분"
+      const korMatch = s.match(/(\d+(?:\.\d+)?)\s*시간(?:\s*(\d+)\s*분)?/);
+      if (korMatch) {
+        const hrs = parseFloat(korMatch[1]);
+        const mins = korMatch[2] ? parseInt(korMatch[2], 10) : 0;
+        return hrs + mins / 60;
+      }
+      return parseFlexibleNumber(s);
+    }
+
+    function parseWaterMl(raw) {
+      const s = String(raw == null ? '' : raw).replace(/,/g, '').trim().toLowerCase();
+      if (!s) return NaN;
+      const num = parseFlexibleNumber(s);
+      if (isNaN(num)) return NaN;
+      if (/(?:^|[^m])l(?:$|[^a-z])/.test(s) || s.includes('리터')) {
+        return Math.round(num * 1000);
+      }
+      return Math.round(num);
+    }
+
+    /* =========================================================
+       Data Accessors (Fasts, Water, Weight, Changes, Fast Days)
+       ========================================================= */
+    function getDayFasts(dateStr) {
+      return state.fasts.filter(f => toDateKey(new Date(f.endMs)) === dateStr);
+    }
+
+    function getDayFastHours(dateStr) {
+      return getDayFasts(dateStr).reduce((sum, f) => sum + Math.max(0, (f.endMs - f.startMs) / 3600000), 0);
+    }
+
+    function getDayWaterTotal(dateStr) {
+      return state.entries
+        .filter(e => e.date === dateStr && e.category === 'water')
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    }
+
+    function getDayWeight(dateStr) {
+      const found = state.weights.find(w => w.date === dateStr && !isNaN(Number(w.kg)));
+      return found ? Number(found.kg) : null;
+    }
+
+    function getLatestWeight() {
+      const valid = state.weights
+        .filter(w => w.date && !isNaN(Number(w.kg)))
+        .sort((a, b) => b.date.localeCompare(a.date));
+      return valid.length ? valid[0] : null;
+    }
+
+    function calcBmi(kg) {
+      const h = Number(state.settings.height) || 170;
+      if (!kg || !h) return null;
+      const val = Number((kg / ((h / 100) * (h / 100))).toFixed(1));
+      let label = '정상';
+      if (val < 18.5) label = '저체중';
+      else if (val >= 25) label = '비만';
+      else if (val >= 23) label = '과체중';
+      return { val, label };
+    }
+
+    // Explicitly saved weight change or auto-calculated diff vs previous recorded weight day
+    function getDayWeightChange(dateStr, explicitOnly = false) {
+      if (state.dayWeightChanges && state.dayWeightChanges[dateStr] !== undefined && !isNaN(Number(state.dayWeightChanges[dateStr]))) {
+        return Number(state.dayWeightChanges[dateStr]);
+      }
+      if (explicitOnly) return null;
+      const cur = getDayWeight(dateStr);
+      if (cur === null) return null;
+      const prevs = state.weights
+        .filter(w => w.date < dateStr && !isNaN(Number(w.kg)))
+        .sort((a, b) => b.date.localeCompare(a.date));
+      if (!prevs.length) return null;
+      return Number((cur - Number(prevs[0].kg)).toFixed(2));
+    }
+
+    // Auto-calculated water intake change compared to the previous recorded water day
+    function getDayWaterChange(dateStr) {
+      const cur = getDayWaterTotal(dateStr);
+      if (cur <= 0) return null;
+      const byDate = {};
+      state.entries.forEach(e => {
+        if (e.category === 'water' && e.date && e.date < dateStr) {
+          byDate[e.date] = (byDate[e.date] || 0) + (Number(e.amount) || 0);
+        }
+      });
+      const prevDates = Object.keys(byDate).filter(d => byDate[d] > 0).sort((a, b) => b.localeCompare(a));
+      if (!prevDates.length) return null;
+      return cur - byDate[prevDates[0]];
+    }
+
+    // Explicitly saved fasting day number (N일차) or auto-calculated cumulative fasting day count
+    function getDayFastDayNum(dateStr, explicitOnly = false) {
+      if (state.dayFastDays && state.dayFastDays[dateStr] !== undefined && Number(state.dayFastDays[dateStr]) > 0) {
+        return parseInt(state.dayFastDays[dateStr], 10);
+      }
+      if (explicitOnly) return null;
+      const fastDateSet = new Set(state.fasts.map(f => toDateKey(new Date(f.endMs))));
+      Object.keys(state.dayFastDays || {}).forEach(d => {
+        if (Number(state.dayFastDays[d]) > 0) fastDateSet.add(d);
+      });
+      if (!fastDateSet.has(dateStr)) return null;
+      const sorted = Array.from(fastDateSet).sort();
+      return sorted.indexOf(dateStr) + 1;
+    }
+
+    function getTotalFastingDays(startKey, endKey) {
+      const daySet = new Set();
+      state.fasts.forEach(f => {
+        const dk = toDateKey(new Date(f.endMs));
+        if ((!startKey || dk >= startKey) && (!endKey || dk <= endKey)) daySet.add(dk);
+      });
+      Object.entries(state.dayFastDays || {}).forEach(([dk, val]) => {
+        if (Number(val) > 0 && (!startKey || dk >= startKey) && (!endKey || dk <= endKey)) daySet.add(dk);
+      });
+      return daySet.size;
+    }
+
+    /* =========================================================
+       Navigation, Theme, Widget Mode & Year Selects
        ========================================================= */
     function switchTab(tabId) {
       document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-      const pane = document.getElementById('tab-' + tabId);
+      const pane = document.getElementById(`tab-${tabId}`);
       if (pane) pane.classList.add('active');
-      document.querySelectorAll('.nav-btn').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-tab') === tabId);
+      document.querySelectorAll('.bottom-nav .nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
       });
       if (tabId === 'timer') { updateTimerUI(); renderTimerQuickWidgets(); }
-      if (tabId === 'daily') { renderDailyTab(); }
-      if (tabId === 'calendar') { renderCalendarTab(); }
-      if (tabId === 'analytics') {
-        populateYearSelects();
-        if (document.getElementById('sub-stats').style.display !== 'none') renderStatsTab();
-        else renderSearchResults();
-      }
-      if (tabId === 'settings') {
-        populateYearSelects();
-        renderSettingsTab();
-        if (document.getElementById('sub-import').style.display !== 'none') renderBulkTable();
-      }
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      else if (tabId === 'daily') renderDailyTab();
+      else if (tabId === 'calendar') renderCalendarTab();
+      else if (tabId === 'analytics') { renderStatsTab(); renderSearchResults(); }
+      else if (tabId === 'settings') renderSettingsTab();
     }
 
     function toggleTheme(forceDark) {
-      const isDark = typeof forceDark === 'boolean' ? forceDark : (state.settings.theme !== 'dark');
-      state.settings.theme = isDark ? 'dark' : 'light';
+      const nextDark = typeof forceDark === 'boolean' ? forceDark : state.settings.theme !== 'dark';
+      state.settings.theme = nextDark ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', state.settings.theme);
-      document.getElementById('themeToggleBtn').textContent = isDark ? '☀️' : '🌙';
+      document.getElementById('themeToggleBtn').textContent = nextDark ? '☀️' : '🌙';
       const sw = document.getElementById('setDarkToggle');
-      if (sw) sw.checked = isDark;
+      if (sw) sw.checked = nextDark;
       saveState();
     }
 
     function toggleWidgetMode(on) {
       document.body.classList.toggle('widget-mode', !!on);
-      if (on) {
-        updateTimerUI();
-        renderWidgetQuickCats();
-      }
+      updateTimerUI();
+      renderTimerQuickWidgets();
     }
 
     function openTabFromWidget(tabId) {
@@ -1578,54 +1804,270 @@
       switchTab(tabId);
     }
 
+    function populateYearSelects() {
+      const years = [];
+      for (let y = 2023; y <= 2099; y++) years.push(y);
+      const months = [];
+      for (let m = 1; m <= 12; m++) months.push(m);
+
+      const fillSelect = (id, optsHtml, defaultVal) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        if (!el.options.length) {
+          el.innerHTML = optsHtml;
+          el.value = defaultVal;
+        } else if (prev) {
+          el.value = prev;
+        }
+      };
+
+      const yearOpts = years.map(y => `<option value="${y}">${y}년</option>`).join('');
+      const monthOpts = months.map(m => `<option value="${m}">${m}월</option>`).join('');
+      const curY = String(new Date().getFullYear());
+      const curM = String(new Date().getMonth() + 1);
+
+      fillSelect('calYearSelect', yearOpts, String(calViewYear));
+      fillSelect('calMonthSelect', monthOpts, String(calViewMonth));
+      fillSelect('statsYearSelect', yearOpts, curY);
+      fillSelect('searchYearFilter', `<option value="all">전체 연도</option>${yearOpts}`, 'all');
+      fillSelect('bulkYearSelect', yearOpts, curY);
+      fillSelect('bulkMonthSelect', monthOpts, curM);
+    }
+
     /* =========================================================
-       Timer, Plans, Body Stages & Alarms
+       Timer, Stages, Quick Widgets & Alarms
        ========================================================= */
-    function handleMainFastBtn() {
-      if (state.activeFast) {
-        const elapsed = Date.now() - state.activeFast.startMs;
-        const hrs = (elapsed / 3600000).toFixed(1);
-        const reached = elapsed >= state.activeFast.targetHours * 3600000;
-        document.getElementById('endFastSummary').innerHTML =
-          `<div style="font-size:24px; font-weight:900; margin-bottom:4px;">${formatHMS(elapsed)} (${hrs}시간)</div>
-           <div style="font-size:13px; color:${reached ? 'var(--green)' : 'var(--amber)'}; font-weight:800;">
-             ${reached ? '🎉 목표 단식 시간을 달성했습니다!' : `목표 ${state.activeFast.targetHours}시간 중 ${Math.min(99, Math.round((elapsed / (state.activeFast.targetHours * 3600000)) * 100))}% 진행`}
-           </div>`;
-        openModal('endFastModal');
-      } else {
-        const targetHours = getCurrentTargetHours();
-        state.activeFast = {
-          id: Date.now(),
-          startMs: Date.now(),
-          targetHours,
-          planName: getCurrentPlanName()
-        };
-        saveState();
-        updateTimerUI();
-        showToast(`${targetHours}시간 단식을 시작했습니다!`);
+    function updateAlarmButtonsUI() {
+      const isOn = !!(state.settings.alarmStartEnabled || state.settings.alarmEndEnabled || state.settings.alarmPreEndEnabled);
+      const tBtn = document.getElementById('timerAlarmBtn');
+      const wBtn = document.getElementById('wAlarmBtn');
+      if (tBtn) {
+        tBtn.classList.toggle('on', isOn);
+        tBtn.textContent = isOn ? '🔔 알림 켜짐' : '🔕 알림 꺼짐';
+      }
+      if (wBtn) {
+        wBtn.classList.toggle('accent', isOn);
+        wBtn.textContent = isOn ? '🔔 알림' : '🔕 알림';
       }
     }
 
-    function confirmEndFast(saveRecord) {
-      if (state.activeFast && saveRecord) {
-        const endMs = Date.now();
-        const durMs = Math.max(0, endMs - state.activeFast.startMs);
-        if (durMs >= 60000) {
-          state.fasts.push({
-            id: uid(),
-            startMs: state.activeFast.startMs,
-            endMs,
-            targetHours: state.activeFast.targetHours,
-            planName: state.activeFast.planName || getCurrentPlanName()
-          });
-          showToast('단식 기록이 저장되었습니다!');
-        } else {
-          showToast('1분 미만 단식은 기록되지 않고 종료되었습니다');
+    function updateTimerUI() {
+      const plan = getCurrentPlan();
+      const targetH = getCurrentTargetHours();
+      const planName = plan.id === 'custom' ? `사용자 지정 (${targetH}시간)` : plan.name;
+      const planLbl = document.getElementById('timerPlanLabel');
+      if (planLbl) planLbl.textContent = planName;
+
+      const ringFg = document.getElementById('timerRingFg');
+      const statusText = document.getElementById('timerStatusText');
+      const clockEl = document.getElementById('timerClock');
+      const subText = document.getElementById('timerSubText');
+      const startLbl = document.getElementById('timerStartLabel');
+      const endLbl = document.getElementById('timerEndLabel');
+      const editStartBtn = document.getElementById('editStartBtn');
+      const mainBtn = document.getElementById('mainFastBtn');
+
+      const wStatus = document.getElementById('wStatusTitle');
+      const wTimerVal = document.getElementById('wTimerVal');
+      const wTimerPct = document.getElementById('wTimerPct');
+      const wBar = document.getElementById('wProgressBar');
+      const wMainBtn = document.getElementById('wMainFastBtn');
+      const wWaterVal = document.getElementById('wWaterVal');
+
+      const todayKey = toDateKey(new Date());
+      if (wWaterVal) wWaterVal.textContent = `${getDayWaterTotal(todayKey).toLocaleString()} ml`;
+
+      const circ = 603.19;
+      if (state.activeFast) {
+        const now = Date.now();
+        const elapsedMs = Math.max(0, now - state.activeFast.startMs);
+        const activeTargetH = Number(state.activeFast.targetHours) || targetH;
+        const targetMs = activeTargetH * 3600000;
+        const pct = Math.min(100, Math.round((elapsedMs / targetMs) * 100));
+        const reached = elapsedMs >= targetMs;
+        const elapsedHrs = elapsedMs / 3600000;
+
+        if (ringFg) {
+          ringFg.style.strokeDashoffset = (circ * (1 - Math.min(1, elapsedMs / targetMs))).toFixed(2);
+          ringFg.style.stroke = reached ? 'var(--green)' : 'var(--accent)';
         }
+        if (statusText) statusText.textContent = reached ? '🎉 목표 단식 달성!' : '단식 진행 중';
+        if (clockEl) clockEl.textContent = formatHMS(elapsedMs);
+        if (subText) {
+          if (reached) {
+            subText.textContent = `목표 ${activeTargetH}h 초과 (+${formatHMS(elapsedMs - targetMs)})`;
+          } else {
+            subText.textContent = `${pct}% · 남은 시간 ${formatHMS(targetMs - elapsedMs)}`;
+          }
+        }
+        if (startLbl) startLbl.textContent = formatShortDateTime(state.activeFast.startMs);
+        if (endLbl) endLbl.textContent = formatShortDateTime(state.activeFast.startMs + targetMs);
+        if (editStartBtn) editStartBtn.style.display = 'inline';
+        if (mainBtn) {
+          mainBtn.className = 'btn-danger';
+          mainBtn.textContent = '⏹️ 단식 종료하기';
+        }
+
+        if (wStatus) wStatus.textContent = reached ? '목표 달성 🎉' : '단식 중';
+        if (wTimerVal) wTimerVal.textContent = formatHMS(elapsedMs);
+        if (wTimerPct) wTimerPct.textContent = `${pct}%`;
+        if (wBar) {
+          wBar.style.width = `${pct}%`;
+          wBar.style.background = reached ? 'var(--green)' : 'var(--accent)';
+        }
+        if (wMainBtn) {
+          wMainBtn.className = 'btn-danger';
+          wMainBtn.textContent = '단식 종료';
+        }
+
+        renderBodyStages(elapsedHrs, true);
       } else {
-        showToast('진행 중인 단식을 취소했습니다');
+        if (ringFg) {
+          ringFg.style.strokeDashoffset = circ.toFixed(2);
+          ringFg.style.stroke = 'var(--accent)';
+        }
+        if (statusText) statusText.textContent = '식사 가능 시간';
+        if (clockEl) clockEl.textContent = '00:00:00';
+        if (subText) subText.textContent = `목표 ${targetH}시간`;
+        if (startLbl) startLbl.textContent = '-';
+        if (endLbl) endLbl.textContent = '-';
+        if (editStartBtn) editStartBtn.style.display = 'none';
+        if (mainBtn) {
+          mainBtn.className = 'btn-primary';
+          mainBtn.textContent = '⏱️ 단식 시작하기';
+        }
+
+        if (wStatus) wStatus.textContent = '식사 가능';
+        if (wTimerVal) wTimerVal.textContent = '00:00:00';
+        if (wTimerPct) wTimerPct.textContent = '0%';
+        if (wBar) {
+          wBar.style.width = '0%';
+          wBar.style.background = 'var(--accent)';
+        }
+        if (wMainBtn) {
+          wMainBtn.className = 'btn-primary';
+          wMainBtn.textContent = '단식 시작';
+        }
+
+        renderBodyStages(0, false);
       }
+
+      updateAlarmButtonsUI();
+    }
+
+    function renderBodyStages(elapsedHrs, isActive) {
+      const badge = document.getElementById('stageHoursBadge');
+      const row = document.getElementById('stagesRow');
+      if (!row) return;
+
+      let activeIdx = -1;
+      if (isActive) {
+        for (let i = BODY_STAGES.length - 1; i >= 0; i--) {
+          if (elapsedHrs >= BODY_STAGES[i].h) { activeIdx = i; break; }
+        }
+      }
+      if (badge) {
+        badge.textContent = isActive && activeIdx >= 0
+          ? `${Math.floor(elapsedHrs)}시간째 · ${BODY_STAGES[activeIdx].name}`
+          : '준비 중';
+      }
+      row.innerHTML = BODY_STAGES.map((st, idx) => {
+        const cls = !isActive ? '' : (idx === activeIdx ? 'active' : (idx < activeIdx ? 'done' : ''));
+        return `
+          <div class="stage-pill ${cls}">
+            <div class="stage-hr">${st.h}시간+</div>
+            <div class="stage-name">${st.name}</div>
+            <div class="stage-desc">${st.desc}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTimerQuickWidgets() {
+      const todayKey = toDateKey(new Date());
+      const water = getDayWaterTotal(todayKey);
+      const wEl = document.getElementById('quickWaterVal');
+      const gEl = document.getElementById('quickWaterGoalLbl');
+      const wWidgetEl = document.getElementById('wWaterVal');
+      if (wEl) wEl.textContent = `${water.toLocaleString()} ml`;
+      if (gEl) gEl.textContent = `목표 ${(state.settings.waterGoal || 2000).toLocaleString()}ml`;
+      if (wWidgetEl) wWidgetEl.textContent = `${water.toLocaleString()} ml`;
+
+      const todayW = getDayWeight(todayKey);
+      const latestW = getLatestWeight();
+      const wInput = document.getElementById('quickWeightInput');
+      const bmiBadge = document.getElementById('quickBmiBadge');
+      if (wInput && document.activeElement !== wInput) {
+        wInput.value = todayW !== null ? todayW : '';
+        wInput.placeholder = latestW ? `${latestW.kg}kg` : 'kg';
+      }
+      const bmi = latestW ? calcBmi(latestW.kg) : null;
+      if (bmiBadge) bmiBadge.textContent = bmi ? `BMI ${bmi.val} (${bmi.label})` : 'BMI -';
+
+      const todayCats = new Set(state.entries.filter(e => e.date === todayKey).map(e => e.category));
+      const catHtml = CATEGORIES.map(c => {
+        const color = getCatColor(c.id);
+        const has = todayCats.has(c.id);
+        return `
+          <button class="cat-add-btn" style="${has ? `border-color:${color}; background:${color}1a;` : ''}" onclick="openEntryModal('${c.id}', '', '${todayKey}')">
+            <span class="cat-dot-lg" style="background:${color};"></span>
+            <span>${c.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      const tCats = document.getElementById('timerQuickCats');
+      const wCats = document.getElementById('widgetQuickCats');
+      if (tCats) tCats.innerHTML = catHtml;
+      if (wCats) wCats.innerHTML = catHtml;
+    }
+
+    function handleMainFastBtn() {
+      if (state.activeFast) {
+        const elapsedMs = Math.max(0, Date.now() - state.activeFast.startMs);
+        const hrs = (elapsedMs / 3600000).toFixed(1);
+        const targetH = Number(state.activeFast.targetHours) || getCurrentTargetHours();
+        const met = elapsedMs >= targetH * 3600000;
+        document.getElementById('endFastSummary').innerHTML = `
+          <div style="font-size:24px; font-weight:900; margin-bottom:4px;">${formatHMS(elapsedMs)}</div>
+          <div style="font-size:13px; color:var(--text-secondary);">총 <strong>${hrs}시간</strong> 단식 (목표 ${targetH}시간 · ${met ? '🎉 달성!' : '진행 중 종료'})</div>
+        `;
+        openModal('endFastModal');
+      } else {
+        const targetH = getCurrentTargetHours();
+        const plan = getCurrentPlan();
+        state.activeFast = {
+          id: Date.now(),
+          startMs: Date.now(),
+          targetHours: targetH,
+          planName: plan.id === 'custom' ? `사용자 ${targetH}h` : plan.id
+        };
+        saveState();
+        updateTimerUI();
+        showToast(`⏱️ ${targetH}시간 단식을 시작했습니다!`);
+      }
+    }
+
+    function confirmEndFast(shouldSave) {
+      if (!state.activeFast) { closeModal('endFastModal'); return; }
+      const endMs = Date.now();
+      const fastObj = state.activeFast;
       state.activeFast = null;
+      if (shouldSave && endMs - fastObj.startMs >= 60000) {
+        state.fasts.push({
+          id: uid(),
+          startMs: fastObj.startMs,
+          endMs,
+          targetHours: Number(fastObj.targetHours) || getCurrentTargetHours(),
+          planName: fastObj.planName || state.settings.planId
+        });
+        showToast('✅ 단식 기록을 저장했습니다!');
+      } else if (shouldSave) {
+        showToast('1분 미만 단식은 저장되지 않고 종료되었습니다');
+      } else {
+        showToast('진행 중이던 단식을 취소했습니다');
+      }
       saveState();
       closeModal('endFastModal');
       updateTimerUI();
@@ -1634,41 +2076,41 @@
     }
 
     function openPlanModal() {
-      tempPlanId = state.settings.planId;
-      const grid = document.getElementById('planGrid');
-      grid.innerHTML = FAST_PLANS.map(p => `
-        <button class="plan-opt ${tempPlanId === p.id ? 'selected' : ''}" onclick="selectTempPlan('${p.id}')">
+      selectedPlanIdInModal = state.settings.planId || '16:8';
+      renderPlanGrid();
+      document.getElementById('customHoursInput').value = state.settings.customHours || 16;
+      document.getElementById('customHoursWrap').style.display = selectedPlanIdInModal === 'custom' ? 'block' : 'none';
+      openModal('planModal');
+    }
+
+    function renderPlanGrid() {
+      document.getElementById('planGrid').innerHTML = FAST_PLANS.map(p => `
+        <button class="plan-opt ${selectedPlanIdInModal === p.id ? 'selected' : ''}" onclick="selectPlanInModal('${p.id}')">
           <div style="font-weight:800; font-size:13.5px;">${p.name}</div>
           <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${p.desc}</div>
         </button>
       `).join('');
-      document.getElementById('customHoursInput').value = state.settings.customHours || 16;
-      document.getElementById('customHoursWrap').style.display = tempPlanId === 'custom' ? 'block' : 'none';
-      openModal('planModal');
     }
 
-    function selectTempPlan(id) {
-      tempPlanId = id;
-      document.querySelectorAll('.plan-opt').forEach((el, idx) => {
-        el.classList.toggle('selected', FAST_PLANS[idx].id === id);
-      });
+    function selectPlanInModal(id) {
+      selectedPlanIdInModal = id;
+      renderPlanGrid();
       document.getElementById('customHoursWrap').style.display = id === 'custom' ? 'block' : 'none';
     }
 
     function applySelectedPlan() {
-      state.settings.planId = tempPlanId;
-      if (tempPlanId === 'custom') {
-        const hrs = Math.min(168, Math.max(1, parseInt(document.getElementById('customHoursInput').value, 10) || 16));
-        state.settings.customHours = hrs;
+      state.settings.planId = selectedPlanIdInModal;
+      if (selectedPlanIdInModal === 'custom') {
+        state.settings.customHours = Math.max(1, Math.min(168, parseInt(document.getElementById('customHoursInput').value, 10) || 16));
       }
       if (state.activeFast) {
         state.activeFast.targetHours = getCurrentTargetHours();
-        state.activeFast.planName = getCurrentPlanName();
       }
       saveState();
       closeModal('planModal');
       updateTimerUI();
-      showToast(`플랜이 ${getCurrentPlanName()}(으)로 변경되었습니다`);
+      syncBulkProfileInputs();
+      showToast(`단식 플랜을 ${getCurrentTargetHours()}시간으로 적용했습니다`);
     }
 
     function openEditStartModal() {
@@ -1683,7 +2125,7 @@
       if (!val) return;
       const ms = new Date(val).getTime();
       if (isNaN(ms) || ms > Date.now()) {
-        showToast('현재 시각 이전으로 설정해 주세요');
+        showToast('현재 시각 이전의 올바른 시작 시각을 선택하세요');
         return;
       }
       state.activeFast.startMs = ms;
@@ -1693,197 +2135,47 @@
       showToast('단식 시작 시각을 수정했습니다');
     }
 
-    function updateTimerUI() {
-      const planLabel = getCurrentPlanName();
-      const targetHours = state.activeFast ? state.activeFast.targetHours : getCurrentTargetHours();
-      document.getElementById('timerPlanLabel').textContent = planLabel;
-
-      const ringFg = document.getElementById('timerRingFg');
-      const circumference = 2 * Math.PI * 96; // 603.19
-      const mainBtn = document.getElementById('mainFastBtn');
-      const wMainBtn = document.getElementById('wMainFastBtn');
-      const editStartBtn = document.getElementById('editStartBtn');
-
-      let elapsedHours = 0;
-      if (state.activeFast) {
-        const now = Date.now();
-        const elapsedMs = Math.max(0, now - state.activeFast.startMs);
-        const targetMs = targetHours * 3600000;
-        const pct = Math.min(100, (elapsedMs / targetMs) * 100);
-        elapsedHours = elapsedMs / 3600000;
-
-        ringFg.style.strokeDashoffset = circumference * (1 - pct / 100);
-        ringFg.style.stroke = pct >= 100 ? 'var(--green)' : 'var(--accent)';
-
-        document.getElementById('timerStatusText').textContent = pct >= 100 ? '🎉 목표 달성! (초과 진행)' : '🔥 단식 진행 중';
-        document.getElementById('timerClock').textContent = formatHMS(elapsedMs);
-        const remMs = targetMs - elapsedMs;
-        document.getElementById('timerSubText').textContent = remMs > 0
-          ? `남은 시간 ${formatHMS(remMs)} (${Math.round(pct)}%)`
-          : `목표 ${targetHours}시간 달성 완료!`;
-
-        document.getElementById('timerStartLabel').textContent = formatShortDateTime(state.activeFast.startMs);
-        document.getElementById('timerEndLabel').textContent = formatShortDateTime(state.activeFast.startMs + targetMs);
-        editStartBtn.style.display = 'inline';
-
-        mainBtn.className = 'btn-danger';
-        mainBtn.textContent = '⏹️ 단식 종료하기';
-        wMainBtn.className = 'btn-danger';
-        wMainBtn.textContent = '단식 종료';
-
-        document.getElementById('wStatusTitle').textContent = pct >= 100 ? '목표 달성' : '단식 중';
-        document.getElementById('wTimerVal').textContent = formatHMS(elapsedMs);
-        document.getElementById('wTimerPct').textContent = `${Math.round(pct)}%`;
-        document.getElementById('wProgressBar').style.width = `${pct}%`;
-        document.getElementById('wProgressBar').style.background = pct >= 100 ? 'var(--green)' : 'var(--accent)';
-      } else {
-        ringFg.style.strokeDashoffset = circumference;
-        ringFg.style.stroke = 'var(--accent)';
-        document.getElementById('timerStatusText').textContent = '식사 가능 시간';
-        document.getElementById('timerClock').textContent = '00:00:00';
-        document.getElementById('timerSubText').textContent = `목표 ${targetHours}시간`;
-        document.getElementById('timerStartLabel').textContent = '-';
-        document.getElementById('timerEndLabel').textContent = '-';
-        editStartBtn.style.display = 'none';
-
-        mainBtn.className = 'btn-primary';
-        mainBtn.textContent = '⏱️ 단식 시작하기';
-        wMainBtn.className = 'btn-primary';
-        wMainBtn.textContent = '단식 시작';
-
-        document.getElementById('wStatusTitle').textContent = '식사 가능';
-        document.getElementById('wTimerVal').textContent = '00:00:00';
-        document.getElementById('wTimerPct').textContent = '0%';
-        document.getElementById('wProgressBar').style.width = '0%';
-      }
-
-      const todayKey = toDateKey(new Date());
-      document.getElementById('wWaterVal').textContent = `${getDayWaterTotal(todayKey).toLocaleString()} ml`;
-
-      updateStagesUI(elapsedHours, !!state.activeFast);
-      updateAlarmBadges();
-    }
-
-    function updateStagesUI(elapsedHours, isActive) {
-      const badge = document.getElementById('stageHoursBadge');
-      const row = document.getElementById('stagesRow');
-      let currentIdx = -1;
-      if (isActive) {
-        BODY_STAGES.forEach((st, idx) => { if (elapsedHours >= st.h) currentIdx = idx; });
-        badge.textContent = `${elapsedHours.toFixed(1)}h · ${BODY_STAGES[Math.max(0, currentIdx)].name}`;
-      } else {
-        badge.textContent = '준비 중';
-      }
-      row.innerHTML = BODY_STAGES.map((st, idx) => {
-        const cls = !isActive ? '' : (idx === currentIdx ? 'active' : (idx < currentIdx ? 'done' : ''));
-        return `
-          <div class="stage-pill ${cls}">
-            <div class="stage-hr">${st.h}시간+</div>
-            <div class="stage-name">${st.name}</div>
-            <div class="stage-desc">${st.desc}</div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderTimerQuickWidgets() {
-      const todayKey = toDateKey(new Date());
-      const water = getDayWaterTotal(todayKey);
-      document.getElementById('quickWaterVal').textContent = `${water.toLocaleString()} ml`;
-      document.getElementById('quickWaterGoalLbl').textContent = `목표 ${state.settings.waterGoal}ml`;
-
-      const todayW = getDayWeight(todayKey);
-      const latestW = getLatestWeight();
-      const wInp = document.getElementById('quickWeightInput');
-      if (document.activeElement !== wInp) {
-        wInp.value = todayW !== null ? todayW : (latestW ? latestW.kg : '');
-      }
-      const bmi = calcBmi(todayW !== null ? todayW : (latestW ? latestW.kg : null));
-      document.getElementById('quickBmiBadge').textContent = bmi ? `BMI ${bmi.val} (${bmi.label})` : 'BMI -';
-
-      const todayEntries = state.entries.filter(e => e.date === todayKey);
-      const catCounts = {};
-      todayEntries.forEach(e => catCounts[e.category] = (catCounts[e.category] || 0) + 1);
-
-      const renderBtns = (containerId) => {
-        const el = document.getElementById(containerId);
-        if (!el) return;
-        el.innerHTML = CATEGORIES.map(c => {
-          const color = getCatColor(c.id);
-          const cnt = catCounts[c.id] || 0;
-          return `
-            <button class="cat-add-btn" style="border-color:${cnt > 0 ? color : 'var(--border)'};" onclick="openEntryModal('${c.id}', '', '${todayKey}')">
-              <span style="display:flex; align-items:center; gap:4px;">
-                <span class="cat-dot-lg" style="background:${color};"></span>
-                <span>${c.name}</span>
-              </span>
-              <span style="font-size:11px; color:${cnt > 0 ? color : 'var(--text-muted)'};">${cnt > 0 ? cnt + '건' : '+'}</span>
-            </button>
-          `;
-        }).join('');
-      };
-      renderBtns('timerQuickCats');
-      renderBtns('widgetQuickCats');
-    }
-
-    function renderWidgetQuickCats() {
-      renderTimerQuickWidgets();
-    }
-
     function quickAddWaterToday(ml) {
       const todayKey = toDateKey(new Date());
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       state.entries.push({
-        id: uid(), date: todayKey, time: toTimeHM(new Date()),
-        category: 'water', amount: ml, text: `물 ${ml}ml`
+        id: uid(), date: todayKey, time: timeStr, category: 'water', amount: ml, text: `물 ${ml}ml`
       });
       saveState();
       updateTimerUI();
       renderTimerQuickWidgets();
       if (selectedDateStr === todayKey) renderDailyTab();
-      showToast(`💧 수분 +${ml}ml 기록 (오늘 ${getDayWaterTotal(todayKey).toLocaleString()}ml)`);
+      renderCalendarTab();
+      showToast(`💧 물 ${ml}ml 추가!`);
     }
 
     function saveQuickWeightToday() {
-      const val = parseFloat(document.getElementById('quickWeightInput').value);
-      if (isNaN(val) || val < 20 || val > 300) {
-        showToast('올바른 체중(kg)을 입력해 주세요');
+      const input = document.getElementById('quickWeightInput');
+      const kg = parseFloat(input.value);
+      if (isNaN(kg) || kg <= 0 || kg > 400) {
+        showToast('올바른 체중(kg)을 입력하세요');
         return;
       }
       const todayKey = toDateKey(new Date());
       const idx = state.weights.findIndex(w => w.date === todayKey);
-      if (idx >= 0) state.weights[idx].kg = val;
-      else state.weights.push({ date: todayKey, kg: val });
+      if (idx >= 0) state.weights[idx].kg = Number(kg.toFixed(1));
+      else state.weights.push({ date: todayKey, kg: Number(kg.toFixed(1)) });
       saveState();
       renderTimerQuickWidgets();
       renderCalendarTab();
-      showToast(`⚖️ 오늘 체중 ${val}kg 저장 완료`);
+      showToast(`⚖️ 오늘 체중 ${kg.toFixed(1)}kg 저장!`);
     }
 
     /* Alarms */
-    function updateAlarmBadges() {
-      const s = state.settings;
-      const anyOn = s.alarmStartEnabled || s.alarmEndEnabled || s.alarmPreEndEnabled;
-      const tBtn = document.getElementById('timerAlarmBtn');
-      const wBtn = document.getElementById('wAlarmBtn');
-      if (tBtn) {
-        tBtn.className = 'alarm-chip' + (anyOn ? ' on' : '');
-        tBtn.textContent = anyOn ? (s.alarmStartEnabled ? `🔔 알림 ${s.alarmStartTime}` : '🔔 알림 켜짐') : '🔕 알림 꺼짐';
-      }
-      if (wBtn) {
-        wBtn.className = 'pill-btn' + (anyOn ? ' accent' : '');
-        wBtn.textContent = anyOn ? '🔔 알림' : '🔕 알림';
-      }
-    }
-
     function openAlarmModal() {
-      const s = state.settings;
-      document.getElementById('alarmStartToggle').checked = !!s.alarmStartEnabled;
-      document.getElementById('alarmStartTimeInput').value = s.alarmStartTime || '20:00';
-      document.getElementById('alarmEndToggle').checked = !!s.alarmEndEnabled;
-      document.getElementById('alarmPreEndToggle').checked = !!s.alarmPreEndEnabled;
-      document.getElementById('alarmSoundToggle').checked = s.alarmSound !== false;
+      document.getElementById('alarmStartToggle').checked = !!state.settings.alarmStartEnabled;
+      document.getElementById('alarmStartTimeInput').value = state.settings.alarmStartTime || '20:00';
+      document.getElementById('alarmEndToggle').checked = !!state.settings.alarmEndEnabled;
+      document.getElementById('alarmPreEndToggle').checked = !!state.settings.alarmPreEndEnabled;
+      document.getElementById('alarmSoundToggle').checked = state.settings.alarmSound !== false;
       toggleAlarmStartTimeWrap();
-      refreshAlarmPermissionUI();
+      updateAlarmPermissionUI();
       openModal('alarmModal');
     }
 
@@ -1892,62 +2184,35 @@
       document.getElementById('alarmStartTimeWrap').style.display = on ? 'block' : 'none';
     }
 
-    function refreshAlarmPermissionUI() {
+    function updateAlarmPermissionUI() {
       const statusEl = document.getElementById('alarmPermStatus');
-      const btn = document.getElementById('alarmPermBtn');
+      const btnEl = document.getElementById('alarmPermBtn');
       if (!('Notification' in window)) {
         statusEl.textContent = '이 브라우저는 시스템 알림을 지원하지 않습니다 (앱 내 알림음 사용)';
-        btn.style.display = 'none';
+        btnEl.style.display = 'none';
         return;
       }
       if (Notification.permission === 'granted') {
-        statusEl.textContent = '허용됨 ✅';
-        btn.style.display = 'none';
+        statusEl.textContent = '✅ 알림 권한 허용됨';
+        btnEl.style.display = 'none';
       } else if (Notification.permission === 'denied') {
-        statusEl.textContent = '차단됨 (브라우저 설정에서 허용 필요)';
-        btn.style.display = 'none';
+        statusEl.textContent = '⚠️ 브라우저 설정에서 알림이 차단됨 (앱 내 알림음 사용)';
+        btnEl.style.display = 'none';
       } else {
-        statusEl.textContent = '허용 전 (버튼을 눌러 허용)';
-        btn.style.display = 'inline-flex';
+        statusEl.textContent = '알림을 받으려면 권한 허용을 눌러주세요';
+        btnEl.style.display = 'inline-flex';
       }
     }
 
     function requestAlarmPermission() {
-      if (!('Notification' in window)) return;
-      Notification.requestPermission().then(() => refreshAlarmPermissionUI());
-    }
-
-    function playBeepAndVibrate() {
-      if (state.settings.alarmSound === false) return;
-      try {
-        if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(880, ctx.currentTime);
-          gain.gain.setValueAtTime(0.12, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.45);
-        }
-      } catch (e) {}
-    }
-
-    function fireAlarm(title, body) {
-      playBeepAndVibrate();
-      showToast(`🔔 ${title}: ${body}`);
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try { new Notification(title, { body }); } catch (e) {}
+      if (!('Notification' in window)) {
+        showToast('브라우저 알림을 지원하지 않아 앱 내 알림으로 동작합니다');
+        return;
       }
-    }
-
-    function sendTestAlarm() {
-      fireAlarm('바디랩 알림 테스트', '단식 시작 · 종료 알림이 정상 작동합니다!');
+      Notification.requestPermission().then(() => {
+        updateAlarmPermissionUI();
+        if (Notification.permission === 'granted') showToast('🔔 기기 알림 권한이 허용되었습니다');
+      }).catch(() => {});
     }
 
     function saveAlarmSettings() {
@@ -1957,50 +2222,92 @@
       state.settings.alarmPreEndEnabled = document.getElementById('alarmPreEndToggle').checked;
       state.settings.alarmSound = document.getElementById('alarmSoundToggle').checked;
       saveState();
-      updateAlarmBadges();
+      updateAlarmButtonsUI();
       closeModal('alarmModal');
-      showToast('알림 설정을 저장했습니다');
+      showToast('🔔 단식 알림 설정을 저장했습니다');
+    }
+
+    function playAlarmBeep() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          const ctx = new Ctx();
+          [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.14);
+            osc.stop(ctx.currentTime + i * 0.14 + 0.24);
+          });
+        }
+        if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
+      } catch (e) {}
+    }
+
+    function triggerAlarmNotification(title, body) {
+      if (state.settings.alarmSound !== false) playAlarmBeep();
+      showToast(`${title} — ${body}`);
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(title, { body });
+        }
+      } catch (e) {}
+    }
+
+    function sendTestAlarm() {
+      triggerAlarmNotification('🔔 바디랩 알림 테스트', '단식 시작 · 종료 알림이 정상 동작합니다!');
     }
 
     function checkAlarmsTick() {
-      const s = state.settings;
       const now = new Date();
       const todayKey = toDateKey(now);
-      if (s.alarmStartEnabled && !state.activeFast) {
-        if (toTimeHM(now) === s.alarmStartTime && s.lastStartAlertDate !== todayKey) {
-          s.lastStartAlertDate = todayKey;
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      // 1. Daily fasting start reminder
+      if (state.settings.alarmStartEnabled && !state.activeFast) {
+        if (hhmm === (state.settings.alarmStartTime || '20:00') && state.settings.lastStartAlertDate !== todayKey) {
+          state.settings.lastStartAlertDate = todayKey;
           saveState();
-          fireAlarm('바디랩 단식 시작 시간', `설정하신 ${s.alarmStartTime}입니다. 단식을 시작해 보세요!`);
+          triggerAlarmNotification('⏱️ 단식 시작 시간입니다!', `설정한 ${hhmm}이 되었습니다. 오늘도 건강하게 시작해 보세요.`);
         }
       }
+
+      // 2. Active fast pre-end (1h before) & target reached notifications
       if (state.activeFast) {
-        const targetMs = state.activeFast.targetHours * 3600000;
+        const fastId = state.activeFast.id || state.activeFast.startMs;
+        const targetMs = (Number(state.activeFast.targetHours) || getCurrentTargetHours()) * 3600000;
         const elapsedMs = Date.now() - state.activeFast.startMs;
-        if (s.alarmPreEndEnabled && targetMs > 3600000 && elapsedMs >= targetMs - 3600000 && elapsedMs < targetMs) {
-          if (s.lastPreEndAlertFastId !== state.activeFast.id) {
-            s.lastPreEndAlertFastId = state.activeFast.id;
+
+        if (state.settings.alarmPreEndEnabled && targetMs > 3600000 && elapsedMs >= targetMs - 3600000 && elapsedMs < targetMs) {
+          if (state.settings.lastPreEndAlertFastId !== fastId) {
+            state.settings.lastPreEndAlertFastId = fastId;
             saveState();
-            fireAlarm('단식 종료 1시간 전', `목표 ${state.activeFast.targetHours}시간 달성까지 1시간 남았습니다!`);
+            triggerAlarmNotification('⏳ 단식 종료 1시간 전!', '목표 달성까지 1시간 남았습니다. 조금만 더 힘내세요!');
           }
         }
-        if (s.alarmEndEnabled && elapsedMs >= targetMs) {
-          if (s.lastEndAlertFastId !== state.activeFast.id) {
-            s.lastEndAlertFastId = state.activeFast.id;
+        if (state.settings.alarmEndEnabled && elapsedMs >= targetMs) {
+          if (state.settings.lastEndAlertFastId !== fastId) {
+            state.settings.lastEndAlertFastId = fastId;
             saveState();
-            fireAlarm('🎉 단식 목표 달성!', `축하합니다! ${state.activeFast.targetHours}시간 단식을 완료했습니다.`);
+            triggerAlarmNotification('🎉 목표 단식 시간 달성!', `목표 ${state.activeFast.targetHours || getCurrentTargetHours()}시간을 완료했습니다!`);
           }
         }
       }
     }
 
     /* =========================================================
-       Daily Log Tab
+       Daily Log Tab & Entry / Manual Fast Modals
        ========================================================= */
     function selectCalDate(dateStr) {
       if (!dateStr) return;
       selectedDateStr = dateStr;
       const parts = dateStr.split('-').map(Number);
-      if (parts.length === 3) {
+      if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1])) {
         calViewYear = parts[0];
         calViewMonth = parts[1];
       }
@@ -2009,9 +2316,11 @@
     }
 
     function shiftSelectedDate(deltaDays) {
-      const d = new Date(selectedDateStr + 'T12:00:00');
-      d.setDate(d.getDate() + deltaDays);
-      selectCalDate(toDateKey(d));
+      const dt = new Date(selectedDateStr + 'T12:00:00');
+      dt.setDate(dt.getDate() + deltaDays);
+      const nextKey = toDateKey(dt);
+      if (nextKey < '2023-01-01' || nextKey > '2099-12-31') return;
+      selectCalDate(nextKey);
     }
 
     function jumpToToday() {
@@ -2020,32 +2329,35 @@
 
     function setWaterStep(val) {
       waterStep = parseInt(val, 10) || 100;
-      document.getElementById('dailyWaterStep').value = String(waterStep);
     }
 
     function adjustDayWater(dateStr, dir) {
-      const delta = dir * waterStep;
-      const cur = getDayWaterTotal(dateStr);
-      if (delta > 0) {
+      const step = waterStep || 100;
+      const curTotal = getDayWaterTotal(dateStr);
+      const nextTotal = Math.max(0, curTotal + dir * step);
+      const diff = nextTotal - curTotal;
+      if (diff === 0) return;
+
+      if (diff > 0) {
+        const now = new Date();
+        const tm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         state.entries.push({
-          id: uid(), date: dateStr, time: toTimeHM(new Date()),
-          category: 'water', amount: delta, text: `물 ${delta}ml`
+          id: uid(), date: dateStr, time: tm, category: 'water', amount: diff, text: `물 ${diff}ml`
         });
       } else {
-        const removeAmt = Math.min(cur, Math.abs(delta));
-        if (removeAmt <= 0) return;
-        let rem = removeAmt;
-        for (let i = state.entries.length - 1; i >= 0 && rem > 0; i--) {
+        // Reduce from latest water entries on that date
+        let remain = Math.abs(diff);
+        for (let i = state.entries.length - 1; i >= 0 && remain > 0; i--) {
           const e = state.entries[i];
           if (e.date === dateStr && e.category === 'water') {
             const amt = Number(e.amount) || 0;
-            if (amt <= rem) {
-              rem -= amt;
+            if (amt <= remain) {
+              remain -= amt;
               state.entries.splice(i, 1);
             } else {
-              e.amount = amt - rem;
+              e.amount = amt - remain;
               e.text = `물 ${e.amount}ml`;
-              rem = 0;
+              remain = 0;
             }
           }
         }
@@ -2053,38 +2365,48 @@
       saveState();
       renderDailyTab();
       renderTimerQuickWidgets();
+      updateTimerUI();
       renderCalendarTab();
     }
 
     function renderDailyTab() {
-      document.getElementById('dailyDatePicker').value = selectedDateStr;
-      document.getElementById('dayFastSummaryVal').textContent = `${getDayFastHours(selectedDateStr).toFixed(1)}h`;
-      document.getElementById('dayWaterSummaryVal').textContent = `${getDayWaterTotal(selectedDateStr).toLocaleString()} ml`;
-      document.getElementById('dailyWaterStep').value = String(waterStep);
-      document.getElementById('dayMemoInput').value = state.dayMemos[selectedDateStr] || '';
+      const picker = document.getElementById('dailyDatePicker');
+      if (picker) picker.value = selectedDateStr;
+
+      const fastH = getDayFastHours(selectedDateStr);
+      const fastDayNum = getDayFastDayNum(selectedDateStr);
+      const water = getDayWaterTotal(selectedDateStr);
+
+      document.getElementById('dayFastSummaryVal').textContent = `${fastH.toFixed(1)}h`;
+      const dayBadge = document.getElementById('dayFastDayBadge');
+      if (dayBadge) dayBadge.textContent = fastDayNum ? `단식 ${fastDayNum}일차` : '';
+
+      document.getElementById('dayWaterSummaryVal').textContent = `${water.toLocaleString()} ml`;
+      const stepSel = document.getElementById('dailyWaterStep');
+      if (stepSel) stepSel.value = String(waterStep);
+
+      const dayEntries = state.entries
+        .filter(e => e.date === selectedDateStr)
+        .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const presentCats = new Set(dayEntries.map(e => e.category));
 
       document.getElementById('dailyQuickCats').innerHTML = CATEGORIES.map(c => {
         const color = getCatColor(c.id);
+        const has = presentCats.has(c.id);
         return `
-          <button class="cat-add-btn" onclick="openEntryModal('${c.id}', '', '${selectedDateStr}')">
-            <span style="display:flex; align-items:center; gap:4px;">
-              <span class="cat-dot-lg" style="background:${color};"></span>
-              <span>${c.name}</span>
-            </span>
+          <button class="cat-add-btn" style="${has ? `border-color:${color}; background:${color}1a;` : ''}" onclick="openEntryModal('${c.id}', '', '${selectedDateStr}')">
+            <span class="cat-dot-lg" style="background:${color};"></span>
+            <span>${c.name}</span>
           </button>
         `;
       }).join('');
 
-      const entries = state.entries
-        .filter(e => e.date === selectedDateStr)
-        .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-      document.getElementById('dayEntryCount').textContent = `${entries.length}건`;
-
+      document.getElementById('dayEntryCount').textContent = `${dayEntries.length}건`;
       const listEl = document.getElementById('dailyEntryList');
-      if (!entries.length) {
-        listEl.innerHTML = `<div style="text-align:center; padding:18px; color:var(--text-muted); font-size:13px;">등록된 식단·생활 기록이 없습니다. 위 항목을 눌러 추가해 보세요.</div>`;
+      if (!dayEntries.length) {
+        listEl.innerHTML = `<div style="text-align:center; padding:18px; color:var(--text-muted); font-size:13px; background:var(--bg-subtle); border-radius:12px;">아직 등록된 기록이 없습니다. 위 항목 버튼을 눌러 추가해 보세요.</div>`;
       } else {
-        listEl.innerHTML = entries.map(e => {
+        listEl.innerHTML = dayEntries.map(e => {
           const cat = getCat(e.category);
           const color = getCatColor(e.category);
           const extra = e.category === 'water' && e.amount ? ` (${e.amount}ml)` : (e.category === 'exercise' && e.minutes ? ` (${e.minutes}분)` : '');
@@ -2093,95 +2415,123 @@
               <div style="flex:1; min-width:0;">
                 <div class="entry-meta">
                   <span style="color:${color};">${cat.icon} ${cat.name}${extra}</span>
-                  <span style="color:var(--text-muted); font-weight:600;">${escapeHtml(e.time || '')}</span>
+                  <span style="color:var(--text-muted);">${escapeHtml(e.time || '')}</span>
                 </div>
                 <div class="entry-text">${escapeHtml(e.text || '')}</div>
               </div>
               <div style="display:flex; gap:4px; flex-shrink:0;">
-                <button class="pill-btn" style="padding:4px 8px;" onclick="openEntryModal('${e.category}', '${e.id}', '${e.date}')">수정</button>
-                <button class="pill-btn danger" style="padding:4px 8px;" onclick="deleteEntry('${e.id}')">삭제</button>
+                <button class="pill-btn" style="padding:4px 8px; font-size:11px;" onclick="openEntryModal('${e.category}', '${e.id}', '${e.date}')">수정</button>
+                <button class="pill-btn danger" style="padding:4px 8px; font-size:11px;" onclick="deleteEntry('${e.id}')">삭제</button>
               </div>
             </div>
           `;
         }).join('');
       }
 
-      const fasts = getDayFasts(selectedDateStr);
+      const dayFasts = getDayFasts(selectedDateStr).sort((a, b) => a.startMs - b.startMs);
       const fastListEl = document.getElementById('dailyFastList');
-      if (!fasts.length) {
-        fastListEl.innerHTML = `<div style="text-align:center; padding:12px; color:var(--text-muted); font-size:12.5px;">완료된 단식 기록이 없습니다.</div>`;
+      if (!dayFasts.length) {
+        fastListEl.innerHTML = `<div style="text-align:center; padding:14px; color:var(--text-muted); font-size:12.5px; background:var(--bg-subtle); border-radius:12px;">완료된 단식 기록이 없습니다.</div>`;
       } else {
-        fastListEl.innerHTML = fasts.map(f => {
+        fastListEl.innerHTML = dayFasts.map(f => {
           const hrs = ((f.endMs - f.startMs) / 3600000).toFixed(1);
-          const ok = (f.endMs - f.startMs) >= (f.targetHours || 16) * 3600000;
+          const met = (f.endMs - f.startMs) >= (f.targetHours || 16) * 3600000;
           return `
-            <div class="entry-item" style="border-left-color:${ok ? 'var(--green)' : 'var(--amber)'};">
+            <div class="entry-item" style="border-left-color:${met ? 'var(--green)' : 'var(--amber)'};">
               <div>
                 <div class="entry-meta">
-                  <span style="color:${ok ? 'var(--green)' : 'var(--amber)'};">⏱️ ${hrs}시간 ${ok ? '(목표 달성)' : `(목표 ${f.targetHours || 16}h)`}</span>
+                  <span style="color:${met ? 'var(--green)' : 'var(--amber)'};">⏱️ ${hrs}시간 (${met ? '목표 달성' : '진행'})</span>
+                  <span style="color:var(--text-muted);">${escapeHtml(f.planName || '')}</span>
                 </div>
                 <div class="entry-text" style="font-size:12.5px; color:var(--text-secondary);">
                   ${formatShortDateTime(f.startMs)} ~ ${formatShortDateTime(f.endMs)}
                 </div>
               </div>
-              <button class="pill-btn danger" style="padding:4px 8px;" onclick="deleteFast('${f.id}')">삭제</button>
+              <button class="pill-btn danger" style="padding:4px 8px; font-size:11px;" onclick="deleteFast('${f.id}')">삭제</button>
             </div>
           `;
         }).join('');
       }
+
+      const memoInput = document.getElementById('dayMemoInput');
+      if (memoInput) memoInput.value = state.dayMemos[selectedDateStr] || '';
     }
 
     function saveDayMeta() {
-      const memo = document.getElementById('dayMemoInput').value.trim();
-      if (memo) state.dayMemos[selectedDateStr] = memo;
+      const txt = (document.getElementById('dayMemoInput').value || '').trim();
+      if (txt) state.dayMemos[selectedDateStr] = txt;
       else delete state.dayMemos[selectedDateStr];
       saveState();
-      showToast('오늘의 한 줄 메모를 저장했습니다');
+      showToast('📝 한 줄 메모를 저장했습니다');
     }
 
-    /* Entry Modal */
-    function openEntryModal(catId, editId = '', targetDate = selectedDateStr) {
-      entryTargetDate = targetDate || selectedDateStr;
-      const catSel = document.getElementById('entryCatSelect');
-      catSel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+    function deleteEntry(id) {
+      state.entries = state.entries.filter(e => e.id !== id);
+      saveState();
+      renderDailyTab();
+      renderTimerQuickWidgets();
+      updateTimerUI();
+      renderCalendarTab();
+      showToast('기록을 삭제했습니다');
+    }
+
+    function deleteFast(id) {
+      state.fasts = state.fasts.filter(f => f.id !== id);
+      saveState();
+      renderDailyTab();
+      renderCalendarTab();
+      showToast('단식 기록을 삭제했습니다');
+    }
+
+    /* Entry Add / Edit Modal */
+    function openEntryModal(catId, editId, dateStr) {
+      entryModalTargetDate = dateStr || selectedDateStr;
+      const sel = document.getElementById('entryCatSelect');
+      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
 
       document.getElementById('entryEditId').value = editId || '';
       if (editId) {
-        const item = state.entries.find(e => e.id === editId);
-        if (!item) return;
+        const existing = state.entries.find(e => e.id === editId);
+        if (!existing) return;
         document.getElementById('entryModalTitle').textContent = '기록 수정';
-        catSel.value = item.category;
-        document.getElementById('entryTimeInput').value = item.time || toTimeHM(new Date());
-        document.getElementById('entryTextInput').value = item.text || '';
-        document.getElementById('entryWaterAmount').value = item.amount || 0;
-        document.getElementById('entryExMinutes').value = item.minutes || '';
+        sel.value = existing.category;
+        document.getElementById('entryTimeInput').value = existing.time || '12:00';
+        document.getElementById('entryTextInput').value = existing.text || '';
+        document.getElementById('entryWaterAmount').value = existing.amount != null ? existing.amount : 0;
+        document.getElementById('entryExMinutes').value = existing.minutes != null ? existing.minutes : '';
       } else {
-        document.getElementById('entryModalTitle').textContent = `${entryTargetDate} 기록 추가`;
-        catSel.value = catId || 'breakfast';
-        document.getElementById('entryTimeInput').value = toTimeHM(new Date());
+        document.getElementById('entryModalTitle').textContent = `${getCat(catId).icon} ${getCat(catId).name} 기록 추가`;
+        sel.value = catId || 'breakfast';
+        const now = new Date();
+        document.getElementById('entryTimeInput').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         document.getElementById('entryTextInput').value = '';
-        document.getElementById('entryWaterAmount').value = 0; // Always start at 0ml
+        // Water always starts at 0ml for new entries
+        document.getElementById('entryWaterAmount').value = 0;
         document.getElementById('entryExMinutes').value = '';
       }
       setModalWaterStep(100);
-      onEntryCatChange(!!editId);
+      onEntryCatChange();
       openModal('entryModal');
     }
 
-    function onEntryCatChange(isEdit = false) {
+    function onEntryCatChange() {
       const cat = document.getElementById('entryCatSelect').value;
+      const isEdit = !!document.getElementById('entryEditId').value;
       document.getElementById('entryWaterBox').style.display = cat === 'water' ? 'block' : 'none';
       document.getElementById('entryExBox').style.display = cat === 'exercise' ? 'block' : 'none';
-      if (cat === 'water' && !isEdit && !document.getElementById('entryEditId').value) {
-        document.getElementById('entryWaterAmount').value = 0;
+      if (!isEdit) {
+        document.getElementById('entryModalTitle').textContent = `${getCat(cat).icon} ${getCat(cat).name} 기록 추가`;
+        if (cat === 'water') {
+          document.getElementById('entryWaterAmount').value = 0;
+        }
       }
     }
 
     function setModalWaterStep(step) {
       modalWaterStep = step;
-      [100, 10, 1].forEach(s => {
-        const b = document.getElementById('mStep' + s);
-        if (b) b.classList.toggle('accent', s === step);
+      [100, 10, 1].forEach(v => {
+        const btn = document.getElementById(`mStep${v}`);
+        if (btn) btn.classList.toggle('accent', v === step);
       });
     }
 
@@ -2191,28 +2541,29 @@
       inp.value = Math.max(0, cur + dir * modalWaterStep);
     }
 
-    function addModalWaterPreset(addMl) {
+    function addModalWaterPreset(delta) {
       const inp = document.getElementById('entryWaterAmount');
       const cur = parseInt(inp.value, 10) || 0;
-      inp.value = cur + addMl;
+      inp.value = Math.max(0, cur + delta);
     }
 
     function saveEntryModal() {
       const editId = document.getElementById('entryEditId').value;
       const category = document.getElementById('entryCatSelect').value;
-      const time = document.getElementById('entryTimeInput').value || toTimeHM(new Date());
-      let text = document.getElementById('entryTextInput').value.trim();
-      const amount = category === 'water' ? Math.max(0, parseInt(document.getElementById('entryWaterAmount').value, 10) || 0) : 0;
-      const minutes = category === 'exercise' ? Math.max(0, parseInt(document.getElementById('entryExMinutes').value, 10) || 0) : 0;
+      const time = document.getElementById('entryTimeInput').value || '12:00';
+      let text = (document.getElementById('entryTextInput').value || '').trim();
+      const amount = category === 'water' ? Math.max(0, parseInt(document.getElementById('entryWaterAmount').value, 10) || 0) : undefined;
+      const minutes = category === 'exercise' ? Math.max(0, parseInt(document.getElementById('entryExMinutes').value, 10) || 0) : undefined;
 
       if (category === 'water') {
-        if (amount <= 0 && !text) {
-          showToast('수분량(ml)을 입력해 주세요');
-          return;
-        }
+        if (amount <= 0 && !text) { showToast('수분량(ml)을 입력하세요'); return; }
         if (!text) text = `물 ${amount}ml`;
+      } else if (category === 'exercise') {
+        if (!text && minutes > 0) text = `운동 ${minutes}분`;
+        if (!text) { showToast('운동 내용을 입력하세요'); return; }
       } else if (!text) {
-        text = getCat(category).name + ' 기록';
+        showToast('내용을 입력하세요');
+        return;
       }
 
       if (editId) {
@@ -2221,103 +2572,65 @@
           state.entries[idx] = Object.assign({}, state.entries[idx], { category, time, text, amount, minutes });
         }
       } else {
-        state.entries.push({ id: uid(), date: entryTargetDate, time, category, text, amount, minutes });
+        state.entries.push({
+          id: uid(), date: entryModalTargetDate, time, category, text, amount, minutes
+        });
       }
+
       saveState();
       closeModal('entryModal');
       renderDailyTab();
       renderTimerQuickWidgets();
+      updateTimerUI();
       renderCalendarTab();
-      showToast('기록을 저장했습니다');
-    }
-
-    function deleteEntry(id) {
-      showConfirmModal('기록 삭제', '이 기록을 삭제하시겠습니까?', () => {
-        state.entries = state.entries.filter(e => e.id !== id);
-        saveState();
-        renderDailyTab();
-        renderTimerQuickWidgets();
-        renderCalendarTab();
-        showToast('기록을 삭제했습니다');
-      }, true);
+      showToast(`${getCat(category).icon} 기록을 저장했습니다`);
     }
 
     /* Manual Fast Modal */
     function openFastModal() {
+      const targetH = getCurrentTargetHours();
       const endDt = new Date(selectedDateStr + 'T12:00:00');
-      const startDt = new Date(endDt.getTime() - getCurrentTargetHours() * 3600000);
+      const startDt = new Date(endDt.getTime() - targetH * 3600000);
       document.getElementById('manualFastStart').value = toDateTimeLocal(startDt.getTime());
       document.getElementById('manualFastEnd').value = toDateTimeLocal(endDt.getTime());
-      document.getElementById('manualFastTarget').value = getCurrentTargetHours();
+      document.getElementById('manualFastTarget').value = targetH;
+      const existingDay = getDayFastDayNum(selectedDateStr, true);
+      document.getElementById('manualFastDayNum').value = existingDay !== null ? existingDay : '';
       openModal('fastModal');
     }
 
     function saveManualFast() {
       const sVal = document.getElementById('manualFastStart').value;
       const eVal = document.getElementById('manualFastEnd').value;
-      const tHrs = Math.max(1, parseInt(document.getElementById('manualFastTarget').value, 10) || 16);
-      const startMs = new Date(sVal).getTime();
-      const endMs = new Date(eVal).getTime();
-      if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs) {
-        showToast('종료 시각이 시작 시각보다 뒤여야 합니다');
+      const targetH = Math.max(1, Math.min(168, parseInt(document.getElementById('manualFastTarget').value, 10) || getCurrentTargetHours()));
+      const dayNumRaw = document.getElementById('manualFastDayNum').value;
+      const sMs = new Date(sVal).getTime();
+      const eMs = new Date(eVal).getTime();
+      if (isNaN(sMs) || isNaN(eMs) || eMs <= sMs) {
+        showToast('종료 시각은 시작 시각보다 이후여야 합니다');
         return;
       }
-      state.fasts.push({ id: uid(), startMs, endMs, targetHours: tHrs, planName: `${tHrs}h 수동` });
+      state.fasts.push({
+        id: uid(), startMs: sMs, endMs: eMs, targetHours: targetH, planName: '수동입력'
+      });
+      const endDateKey = toDateKey(new Date(eMs));
+      if (dayNumRaw !== '') {
+        const dn = parseInt(dayNumRaw, 10);
+        if (!isNaN(dn) && dn > 0) state.dayFastDays[endDateKey] = dn;
+      }
       saveState();
       closeModal('fastModal');
       renderDailyTab();
       renderCalendarTab();
-      showToast('단식 기록을 추가했습니다');
-    }
-
-    function deleteFast(id) {
-      showConfirmModal('단식 기록 삭제', '이 단식 기록을 삭제하시겠습니까?', () => {
-        state.fasts = state.fasts.filter(f => f.id !== id);
-        saveState();
-        renderDailyTab();
-        renderCalendarTab();
-        showToast('단식 기록을 삭제했습니다');
-      }, true);
+      showToast('⏱️ 단식 기록을 추가했습니다');
     }
 
     /* =========================================================
-       Calendar Tab (3-Row Dots & Day Detail Popup)
+       Calendar Tab (Daily Diet vs Fasting View)
        ========================================================= */
-    function getAvailableYears() {
-      const years = new Set();
-      for (let y = 2023; y <= 2099; y++) years.add(y);
-      state.entries.forEach(e => { const y = parseInt((e.date || '').slice(0, 4), 10); if (y) years.add(y); });
-      state.fasts.forEach(f => years.add(new Date(f.endMs).getFullYear()));
-      state.weights.forEach(w => { const y = parseInt((w.date || '').slice(0, 4), 10); if (y) years.add(y); });
-      return Array.from(years).sort((a, b) => a - b);
-    }
-
-    function populateYearSelects() {
-      const years = getAvailableYears();
-      const fillYear = (id, curVal, includeAll = false) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        const prev = el.value;
-        el.innerHTML = (includeAll ? '<option value="all">전체 연도</option>' : '') +
-          years.map(y => `<option value="${y}">${y}년</option>`).join('');
-        el.value = (prev && el.querySelector(`option[value="${prev}"]`)) ? prev : String(curVal);
-      };
-      fillYear('calYearSelect', calViewYear);
-      fillYear('statsYearSelect', new Date().getFullYear());
-      fillYear('searchYearFilter', 'all', true);
-      fillYear('bulkYearSelect', calViewYear);
-
-      ['calMonthSelect', 'bulkMonthSelect'].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el || el.options.length === 12) return;
-        el.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}월</option>`).join('');
-        el.value = String(calViewMonth);
-      });
-    }
-
     function onCalSelectChange() {
-      calViewYear = parseInt(document.getElementById('calYearSelect').value, 10);
-      calViewMonth = parseInt(document.getElementById('calMonthSelect').value, 10);
+      calViewYear = parseInt(document.getElementById('calYearSelect').value, 10) || calViewYear;
+      calViewMonth = parseInt(document.getElementById('calMonthSelect').value, 10) || calViewMonth;
       renderCalendarTab();
     }
 
@@ -2328,10 +2641,40 @@
       renderCalendarTab();
     }
 
+    function switchCalendarSub(mode) {
+      calViewMode = mode === 'fasting' ? 'fasting' : 'daily';
+      const dailyBtn = document.getElementById('segBtnCalDaily');
+      const fastBtn = document.getElementById('segBtnCalFasting');
+      if (dailyBtn) dailyBtn.classList.toggle('active', calViewMode === 'daily');
+      if (fastBtn) fastBtn.classList.toggle('active', calViewMode === 'fasting');
+      renderCalendarTab();
+    }
+
+    function formatCompactWater(ml) {
+      if (ml >= 1000) {
+        const l = ml / 1000;
+        return (Number.isInteger(l) ? l.toFixed(0) : l.toFixed(1)) + 'L';
+      }
+      return `${ml}ml`;
+    }
+
+    function formatCompactWaterDiff(diffMl) {
+      if (diffMl === 0) return '±0';
+      const sign = diffMl > 0 ? '+' : '-';
+      const abs = Math.abs(diffMl);
+      if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(1)}L`;
+      return `${sign}${abs}`;
+    }
+
     function renderCalendarTab() {
       populateYearSelects();
       document.getElementById('calYearSelect').value = String(calViewYear);
       document.getElementById('calMonthSelect').value = String(calViewMonth);
+
+      const dailyBtn = document.getElementById('segBtnCalDaily');
+      const fastBtn = document.getElementById('segBtnCalFasting');
+      if (dailyBtn) dailyBtn.classList.toggle('active', calViewMode === 'daily');
+      if (fastBtn) fastBtn.classList.toggle('active', calViewMode === 'fasting');
 
       const firstDay = new Date(calViewYear, calViewMonth - 1, 1).getDay();
       const daysInMonth = new Date(calViewYear, calViewMonth, 0).getDate();
@@ -2343,44 +2686,146 @@
         ['bowel', 'mistake']
       ];
 
+      // Precompute daily water map for fast water-change lookup in fasting tab
+      const waterTotalsMap = {};
+      let sortedWaterDates = [];
+      if (calViewMode === 'fasting') {
+        state.entries.forEach(e => {
+          if (e.category === 'water' && e.date) {
+            waterTotalsMap[e.date] = (waterTotalsMap[e.date] || 0) + (Number(e.amount) || 0);
+          }
+        });
+        sortedWaterDates = Object.keys(waterTotalsMap).filter(d => waterTotalsMap[d] > 0).sort();
+      }
+
+      let monthFastDays = 0;
+      let monthFastHoursSum = 0;
+      const monthWeights = [];
+      const monthWaters = [];
+
       let html = '';
       for (let i = 0; i < firstDay; i++) html += `<div class="cal-day empty"></div>`;
 
       for (let d = 1; d <= daysInMonth; d++) {
         const dateStr = `${calViewYear}-${String(calViewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const fasts = getDayFasts(dateStr);
-        const fastH = getDayFastHours(dateStr);
-        const fastMet = fasts.some(f => (f.endMs - f.startMs) >= (f.targetHours || 16) * 3600000);
-        const dayEntries = state.entries.filter(e => e.date === dateStr);
-        const presentCats = new Set(dayEntries.map(e => e.category));
-        const weight = getDayWeight(dateStr);
         const dow = (firstDay + d - 1) % 7;
         const numColor = dow === 0 ? 'color:var(--red);' : (dow === 6 ? 'color:var(--blue);' : '');
 
-        const rowsHtml = rowGroups.map(group => {
-          const dots = group.filter(cid => presentCats.has(cid))
-            .map(cid => `<span class="cal-cat-dot" style="background:${getCatColor(cid)};"></span>`).join('');
-          return dots ? `<div class="cal-cat-row">${dots}</div>` : '';
-        }).join('');
+        if (calViewMode === 'daily') {
+          // Tab 1: Daily Diet & Lifestyle Log Calendar (8 category dots in 3 rows)
+          const dayEntries = state.entries.filter(e => e.date === dateStr);
+          const presentCats = new Set(dayEntries.map(e => e.category));
+          const rowsHtml = rowGroups.map(group => {
+            const dots = group.filter(cid => presentCats.has(cid))
+              .map(cid => `<span class="cal-cat-dot" style="background:${getCatColor(cid)};"></span>`).join('');
+            return dots ? `<div class="cal-cat-row">${dots}</div>` : '';
+          }).join('');
 
-        html += `
-          <div class="cal-day ${dateStr === todayKey ? 'today' : ''} ${dateStr === selectedDateStr ? 'selected' : ''}" onclick="openCalDayPopup('${dateStr}')">
-            <div class="cal-day-num" style="${numColor}">${d}</div>
-            ${fastH > 0 ? `<div class="cal-fast-mini ${fastMet ? '' : 'partial'}">${fastH.toFixed(1)}h</div>` : ''}
-            <div class="cal-cat-rows">${rowsHtml}</div>
-            ${weight !== null ? `<div class="cal-weight-mini">${weight}kg</div>` : ''}
-          </div>
-        `;
+          html += `
+            <div class="cal-day daily-mode ${dateStr === todayKey ? 'today' : ''} ${dateStr === selectedDateStr ? 'selected' : ''}" onclick="openCalDayPopup('${dateStr}')">
+              <div class="cal-day-num" style="${numColor}">${d}</div>
+              <div class="cal-cat-rows">${rowsHtml}</div>
+            </div>
+          `;
+        } else {
+          // Tab 2: Fasting Calendar (Fasting hours, Weight & change, Water & change ONLY)
+          const fasts = getDayFasts(dateStr);
+          const fastH = getDayFastHours(dateStr);
+          const fastMet = fasts.some(f => (f.endMs - f.startMs) >= (f.targetHours || 16) * 3600000);
+          const weight = getDayWeight(dateStr);
+          const weightChange = getDayWeightChange(dateStr);
+          const water = waterTotalsMap[dateStr] || 0;
+
+          if (fastH > 0) { monthFastDays++; monthFastHoursSum += fastH; }
+          if (weight !== null) monthWeights.push(weight);
+          if (water > 0) monthWaters.push(water);
+
+          let waterDiff = null;
+          if (water > 0) {
+            const wIdx = sortedWaterDates.indexOf(dateStr);
+            if (wIdx > 0) waterDiff = water - waterTotalsMap[sortedWaterDates[wIdx - 1]];
+          }
+
+          let weightHtml = '';
+          if (weight !== null) {
+            const wcCls = weightChange === null ? '' : (weightChange < 0 ? 'down' : (weightChange > 0 ? 'up' : 'flat'));
+            const wcTxt = weightChange !== null ? `${weightChange > 0 ? '+' : ''}${weightChange.toFixed(1)}` : '';
+            weightHtml = `
+              <div class="cal-metric-w">${weight}kg</div>
+              ${wcTxt ? `<div class="cal-metric-diff ${wcCls}">${wcTxt}</div>` : ''}
+            `;
+          } else if (weightChange !== null) {
+            const wcCls = weightChange < 0 ? 'down' : (weightChange > 0 ? 'up' : 'flat');
+            weightHtml = `<div class="cal-metric-diff ${wcCls}">${weightChange > 0 ? '+' : ''}${weightChange.toFixed(1)}kg</div>`;
+          }
+
+          let waterHtml = '';
+          if (water > 0) {
+            const wdCls = waterDiff === null ? '' : (waterDiff > 0 ? 'water-up' : (waterDiff < 0 ? 'water-down' : 'flat'));
+            const wdTxt = waterDiff !== null ? formatCompactWaterDiff(waterDiff) : '';
+            waterHtml = `
+              <div class="cal-metric-water">${formatCompactWater(water)}</div>
+              ${wdTxt ? `<div class="cal-metric-diff ${wdCls}">${wdTxt}</div>` : ''}
+            `;
+          }
+
+          html += `
+            <div class="cal-day fasting-mode ${dateStr === todayKey ? 'today' : ''} ${dateStr === selectedDateStr ? 'selected' : ''}" onclick="openCalDayPopup('${dateStr}')">
+              <div class="cal-day-num" style="${numColor}">${d}</div>
+              <div class="cal-fast-metrics">
+                ${fastH > 0 ? `<div class="cal-fast-mini ${fastMet ? '' : 'partial'}">${fastH.toFixed(1)}h</div>` : ''}
+                ${weightHtml}
+                ${waterHtml}
+              </div>
+            </div>
+          `;
+        }
       }
       document.getElementById('calGrid').innerHTML = html;
 
-      // Clean legend (no 1줄/2줄/3줄 labels)
-      document.getElementById('calLegendRow').innerHTML = CATEGORIES.map(c => `
-        <span class="legend-chip">
-          <span class="legend-dot" style="background:${getCatColor(c.id)};"></span>
-          <span>${c.name}</span>
-        </span>
-      `).join('');
+      const summaryEl = document.getElementById('calMonthSummary');
+      const legendEl = document.getElementById('calLegendRow');
+
+      if (calViewMode === 'daily') {
+        summaryEl.style.display = 'none';
+        // Clean legend (no 1줄/2줄/3줄 labels)
+        legendEl.innerHTML = CATEGORIES.map(c => `
+          <span class="legend-chip">
+            <span class="legend-dot" style="background:${getCatColor(c.id)};"></span>
+            <span>${c.name}</span>
+          </span>
+        `).join('');
+      } else {
+        const avgFast = monthFastDays ? (monthFastHoursSum / monthFastDays).toFixed(1) : '0.0';
+        const weightDiffVal = monthWeights.length >= 2
+          ? `${(monthWeights[monthWeights.length - 1] - monthWeights[0]) > 0 ? '+' : ''}${(monthWeights[monthWeights.length - 1] - monthWeights[0]).toFixed(1)}kg`
+          : (monthWeights.length === 1 ? `${monthWeights[0]}kg` : '-');
+        const avgWaterVal = monthWaters.length
+          ? `${Math.round(monthWaters.reduce((a, b) => a + b, 0) / monthWaters.length).toLocaleString()}ml`
+          : '0ml';
+
+        summaryEl.style.display = 'grid';
+        summaryEl.innerHTML = `
+          <div class="cal-month-stat">
+            <div class="cal-month-stat-val">${monthFastDays}일 · ${avgFast}h</div>
+            <div class="cal-month-stat-lbl">⏱️ 이번 달 단식</div>
+          </div>
+          <div class="cal-month-stat">
+            <div class="cal-month-stat-val">${weightDiffVal}</div>
+            <div class="cal-month-stat-lbl">⚖️ 월 체중 변화</div>
+          </div>
+          <div class="cal-month-stat">
+            <div class="cal-month-stat-val">${avgWaterVal}</div>
+            <div class="cal-month-stat-lbl">💧 일평균 수분</div>
+          </div>
+        `;
+        legendEl.innerHTML = `
+          <span class="legend-chip"><span class="legend-dot" style="background:var(--green);"></span><span>목표 달성 단식</span></span>
+          <span class="legend-chip"><span class="legend-dot" style="background:var(--amber);"></span><span>단식 진행</span></span>
+          <span class="legend-chip"><span class="legend-dot" style="background:var(--text-primary);"></span><span>체중(전일 대비 증감)</span></span>
+          <span class="legend-chip"><span class="legend-dot" style="background:#0ea5e9;"></span><span>수분(전일 대비 증감)</span></span>
+        `;
+      }
     }
 
     function openCalDayPopup(dateStr) {
@@ -2392,16 +2837,25 @@
       document.getElementById('calPopupTitle').textContent = `📅 ${dateStr} (${dows[dt.getDay()]})`;
 
       const fastH = getDayFastHours(dateStr);
+      const fastDayNum = getDayFastDayNum(dateStr);
       const water = getDayWaterTotal(dateStr);
+      const waterChange = getDayWaterChange(dateStr);
       const weight = getDayWeight(dateStr);
+      const weightChange = getDayWeightChange(dateStr);
       const entries = state.entries.filter(e => e.date === dateStr).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const memo = state.dayMemos[dateStr] || '';
 
+      const fastSub = fastDayNum ? `⏱️ 단식 (${fastDayNum}일차)` : '⏱️ 단식';
+      const waterSub = waterChange !== null ? `💧 수분 (${waterChange > 0 ? '+' : ''}${waterChange}ml)` : '💧 수분';
+      const weightChangeStr = weightChange !== null ? ` (${weightChange > 0 ? '+' : ''}${weightChange.toFixed(1)})` : '';
+      const weightDisplay = weight !== null ? `${weight}kg` : (weightChange !== null ? `${weightChange > 0 ? '+' : ''}${weightChange.toFixed(1)}kg` : '-');
+      const weightSub = weight !== null && weightChange !== null ? `⚖️ 체중${weightChangeStr}` : '⚖️ 체중';
+
       let bodyHtml = `
         <div class="stat-grid-3" style="margin-bottom:12px;">
-          <div class="stat-box"><div class="stat-val" style="font-size:15px;">${fastH.toFixed(1)}h</div><div class="stat-lbl">⏱️ 단식</div></div>
-          <div class="stat-box"><div class="stat-val" style="font-size:15px;">${water.toLocaleString()}ml</div><div class="stat-lbl">💧 수분</div></div>
-          <div class="stat-box"><div class="stat-val" style="font-size:15px;">${weight !== null ? weight + 'kg' : '-'}</div><div class="stat-lbl">⚖️ 체중</div></div>
+          <div class="stat-box"><div class="stat-val" style="font-size:15px;">${fastH.toFixed(1)}h</div><div class="stat-lbl">${fastSub}</div></div>
+          <div class="stat-box"><div class="stat-val" style="font-size:15px;">${water.toLocaleString()}ml</div><div class="stat-lbl">${waterSub}</div></div>
+          <div class="stat-box"><div class="stat-val" style="font-size:15px;">${weightDisplay}</div><div class="stat-lbl">${weightSub}</div></div>
         </div>
       `;
 
@@ -2570,13 +3024,18 @@
 
       // 1. Fasting Stats
       const fCount = pFasts.length;
+      const fDays = getTotalFastingDays(startKey, endKey);
       const metCount = pFasts.filter(f => (f.endMs - f.startMs) >= (f.targetHours || 16) * 3600000).length;
       const hrsArr = pFasts.map(f => (f.endMs - f.startMs) / 3600000);
       const avgH = fCount ? hrsArr.reduce((a, b) => a + b, 0) / fCount : 0;
       const maxH = fCount ? Math.max(...hrsArr) : 0;
       const streaks = calcStreaks(state.fasts);
 
-      document.getElementById('stFastCount').textContent = `${fCount}회`;
+      const badgeDaysEl = document.getElementById('stFastDaysBadge');
+      if (badgeDaysEl) badgeDaysEl.textContent = `총 단식 일수 ${fDays}일`;
+      document.getElementById('stFastCount').textContent = `${fDays}일`;
+      const sessEl = document.getElementById('stFastSessions');
+      if (sessEl) sessEl.textContent = `${fCount}회`;
       document.getElementById('stFastRate').textContent = `${fCount ? Math.round((metCount / fCount) * 100) : 0}%`;
       document.getElementById('stFastAvg').textContent = `${avgH.toFixed(1)}h`;
       document.getElementById('stFastMax').textContent = `${maxH.toFixed(1)}h`;
@@ -2588,9 +3047,15 @@
       const bmi = latestW ? calcBmi(latestW.kg) : null;
       document.getElementById('stBmiStatus').textContent = bmi ? `BMI ${bmi.val} (${bmi.label})` : 'BMI -';
       document.getElementById('stWeightCur').textContent = latestW ? `${latestW.kg}kg` : '-';
+      const savedChangesInPeriod = Object.entries(state.dayWeightChanges || {})
+        .filter(([dk, v]) => dk >= startKey && dk <= endKey && !isNaN(Number(v)))
+        .map(([, v]) => Number(v));
       if (pWeights.length >= 2) {
         const diff = pWeights[pWeights.length - 1].kg - pWeights[0].kg;
         document.getElementById('stWeightDiff').textContent = `${diff > 0 ? '+' : ''}${diff.toFixed(1)}kg`;
+      } else if (savedChangesInPeriod.length > 0) {
+        const diffSum = savedChangesInPeriod.reduce((a, b) => a + b, 0);
+        document.getElementById('stWeightDiff').textContent = `${diffSum > 0 ? '+' : ''}${diffSum.toFixed(1)}kg`;
       } else {
         document.getElementById('stWeightDiff').textContent = '-';
       }
@@ -3120,8 +3585,38 @@
       document.getElementById('sub-import').style.display = sub === 'import' ? 'block' : 'none';
       document.getElementById('segBtnSettings').classList.toggle('active', sub === 'settings');
       document.getElementById('segBtnImport').classList.toggle('active', sub === 'import');
-      if (sub === 'import') { populateYearSelects(); renderBulkTable(); }
+      if (sub === 'import') { populateYearSelects(); syncBulkProfileInputs(); renderBulkTable(); }
       else renderSettingsTab();
+    }
+
+    function syncBulkProfileInputs() {
+      const hEl = document.getElementById('bulkHeight');
+      const wEl = document.getElementById('bulkTargetWeight');
+      const gEl = document.getElementById('bulkWaterGoal');
+      const fEl = document.getElementById('bulkTargetFastHours');
+      if (hEl) hEl.value = state.settings.height || 170;
+      if (wEl) wEl.value = state.settings.targetWeight || 65;
+      if (gEl) gEl.value = state.settings.waterGoal || 2000;
+      if (fEl) fEl.value = getCurrentTargetHours();
+    }
+
+    function saveBulkProfileSettings(silent = false) {
+      const hEl = document.getElementById('bulkHeight');
+      const wEl = document.getElementById('bulkTargetWeight');
+      const gEl = document.getElementById('bulkWaterGoal');
+      const fEl = document.getElementById('bulkTargetFastHours');
+      if (hEl) state.settings.height = Math.max(50, Math.min(250, parseFloat(hEl.value) || 170));
+      if (wEl) state.settings.targetWeight = Math.max(20, Math.min(300, parseFloat(wEl.value) || 65));
+      if (gEl) state.settings.waterGoal = Math.max(200, Math.min(10000, parseInt(gEl.value, 10) || 2000));
+      if (fEl) {
+        const fh = parseInt(fEl.value, 10);
+        if (!isNaN(fh) && fh >= 1 && fh <= 168) applyTargetFastHoursSetting(fh);
+      }
+      saveState();
+      renderSettingsTab();
+      updateTimerUI();
+      renderTimerQuickWidgets();
+      if (!silent) showToast('🎯 신체 · 목표 설정을 저장했습니다');
     }
 
     function renderSettingsTab() {
@@ -3129,6 +3624,7 @@
       document.getElementById('setTargetWeight').value = state.settings.targetWeight || 65;
       document.getElementById('setWaterGoal').value = state.settings.waterGoal || 2000;
       document.getElementById('setDarkToggle').checked = state.settings.theme === 'dark';
+      syncBulkProfileInputs();
 
       document.getElementById('pinStatusSub').textContent = state.settings.pinEnabled ? '켜짐 🔒 (앱 실행 시 잠금)' : '꺼짐';
       document.getElementById('pinDisableBtn').style.display = state.settings.pinEnabled ? 'inline-flex' : 'none';
@@ -3138,7 +3634,8 @@
       // Backup dashboard stats
       const raw = localStorage.getItem(STORAGE_KEY) || '';
       const kb = (new Blob([raw]).size / 1024).toFixed(1);
-      const totalItems = state.fasts.length + state.entries.length + state.weights.length;
+      const totalItems = state.fasts.length + state.entries.length + state.weights.length +
+        Object.keys(state.dayWeightChanges || {}).length + Object.keys(state.dayFastDays || {}).length;
       document.getElementById('bkStorageKb').textContent = `${kb} KB`;
       document.getElementById('bkTotalItems').textContent = `${totalItems.toLocaleString()}건`;
       document.getElementById('bkLastDate').textContent = state.settings.lastBackupAt || '없음';
@@ -3149,6 +3646,7 @@
       state.settings.targetWeight = Math.max(20, Math.min(300, parseFloat(document.getElementById('setTargetWeight').value) || 65));
       state.settings.waterGoal = Math.max(200, Math.min(10000, parseInt(document.getElementById('setWaterGoal').value, 10) || 2000));
       saveState();
+      syncBulkProfileInputs();
       renderTimerQuickWidgets();
       showToast('신체 및 목표 설정을 저장했습니다');
     }
@@ -3314,38 +3812,84 @@
         try {
           const data = JSON.parse(e.target.result);
           if (!data || typeof data !== 'object') throw new Error('Invalid JSON');
+          const def = createDefaultState();
+          const incomingSettings = data.settings || {};
+
           if (mode === 'overwrite') {
-            const def = createDefaultState();
             state = {
-              settings: Object.assign({}, def.settings, data.settings || {}, {
-                colors: Object.assign({}, getDefaultColors(), (data.settings && data.settings.colors) || {})
+              settings: Object.assign({}, def.settings, incomingSettings, {
+                colors: Object.assign({}, getDefaultColors(), incomingSettings.colors || {})
               }),
               activeFast: data.activeFast || null,
-              fasts: Array.isArray(data.fasts) ? data.fasts : [],
+              fasts: Array.isArray(data.fasts) ? data.fasts.map(f => Object.assign({}, f, {
+                startMs: Number(f.startMs), endMs: Number(f.endMs), targetHours: Number(f.targetHours) || 16
+              })).filter(f => !isNaN(f.startMs) && !isNaN(f.endMs) && f.endMs > f.startMs) : [],
               entries: Array.isArray(data.entries) ? data.entries : [],
               dayMemos: data.dayMemos || {},
-              weights: Array.isArray(data.weights) ? data.weights : []
+              weights: Array.isArray(data.weights) ? data.weights.map(w => ({ date: w.date, kg: Number(w.kg) })).filter(w => w.date && !isNaN(w.kg)) : [],
+              dayWeightChanges: (data.dayWeightChanges && typeof data.dayWeightChanges === 'object') ? data.dayWeightChanges : {},
+              dayFastDays: (data.dayFastDays && typeof data.dayFastDays === 'object') ? data.dayFastDays : {}
             };
           } else {
-            // Merge
-            const existingFastKeys = new Set(state.fasts.map(f => `${f.startMs}_${f.endMs}`));
+            // Merge: also restore body & goal settings!
+            if (incomingSettings.height) state.settings.height = Number(incomingSettings.height);
+            if (incomingSettings.targetWeight) state.settings.targetWeight = Number(incomingSettings.targetWeight);
+            if (incomingSettings.waterGoal) state.settings.waterGoal = Number(incomingSettings.waterGoal);
+            if (incomingSettings.planId) state.settings.planId = incomingSettings.planId;
+            if (incomingSettings.customHours) state.settings.customHours = Number(incomingSettings.customHours);
+            if (incomingSettings.colors) {
+              state.settings.colors = Object.assign({}, state.settings.colors, incomingSettings.colors);
+            }
+            if (!state.activeFast && data.activeFast) {
+              state.activeFast = data.activeFast;
+            }
+
+            const existingFastKeys = new Set(state.fasts.map(f => `${Number(f.startMs)}_${Number(f.endMs)}`));
             (data.fasts || []).forEach(f => {
-              if (!existingFastKeys.has(`${f.startMs}_${f.endMs}`)) state.fasts.push(f);
+              const sMs = Number(f.startMs), eMs = Number(f.endMs);
+              if (isNaN(sMs) || isNaN(eMs) || eMs <= sMs) return;
+              const k = `${sMs}_${eMs}`;
+              if (!existingFastKeys.has(k)) {
+                existingFastKeys.add(k);
+                state.fasts.push(Object.assign({}, f, { id: f.id || uid(), startMs: sMs, endMs: eMs, targetHours: Number(f.targetHours) || getCurrentTargetHours() }));
+              }
             });
+
             const existingEntryIds = new Set(state.entries.map(x => x.id));
             (data.entries || []).forEach(x => {
-              if (!existingEntryIds.has(x.id)) state.entries.push(x);
+              if (!existingEntryIds.has(x.id)) {
+                existingEntryIds.add(x.id);
+                state.entries.push(x);
+              }
             });
+
             Object.entries(data.dayMemos || {}).forEach(([k, v]) => {
-              if (!state.dayMemos[k]) state.dayMemos[k] = v;
+              if (v) state.dayMemos[k] = v;
             });
+
             (data.weights || []).forEach(w => {
-              if (!state.weights.some(x => x.date === w.date)) state.weights.push(w);
+              const kg = Number(w.kg);
+              if (!w.date || isNaN(kg)) return;
+              const idx = state.weights.findIndex(x => x.date === w.date);
+              if (idx >= 0) state.weights[idx].kg = kg;
+              else state.weights.push({ date: w.date, kg });
+            });
+
+            Object.entries(data.dayWeightChanges || {}).forEach(([k, v]) => {
+              const num = Number(v);
+              if (k && !isNaN(num)) state.dayWeightChanges[k] = num;
+            });
+
+            Object.entries(data.dayFastDays || {}).forEach(([k, v]) => {
+              const num = parseInt(v, 10);
+              if (k && !isNaN(num) && num > 0) state.dayFastDays[k] = num;
             });
           }
           saveState();
           initUI();
-          showToast('📤 JSON 데이터를 성공적으로 불러왔습니다!');
+          renderStatsTab();
+          renderBulkTable();
+          showToast('📤 JSON 데이터(목표설정·단식·체중·일수 포함)를 불러왔습니다!');
         } catch (err) {
           showToast('올바른 바디랩 JSON 파일이 아닙니다');
         }
@@ -3364,24 +3908,40 @@
       state.entries.forEach(e => dates.add(e.date));
       state.fasts.forEach(f => dates.add(toDateKey(new Date(f.endMs))));
       state.weights.forEach(w => dates.add(w.date));
-      Object.keys(state.dayMemos).forEach(d => dates.add(d));
-      const sorted = Array.from(dates).sort();
+      Object.keys(state.dayMemos || {}).forEach(d => dates.add(d));
+      Object.keys(state.dayWeightChanges || {}).forEach(d => dates.add(d));
+      Object.keys(state.dayFastDays || {}).forEach(d => dates.add(d));
+      const sorted = Array.from(dates).filter(Boolean).sort();
 
-      const header = ['날짜','체중(kg)','단식시간(h)','수분(ml)','아침','점심','저녁','간식','운동','배설','실수','메모'];
-      const rows = [header.join(',')];
+      const metaRow = [
+        '#목표설정', '키(cm)', state.settings.height || 170,
+        '목표체중(kg)', state.settings.targetWeight || 65,
+        '수분목표(ml)', state.settings.waterGoal || 2000,
+        '목표단식(h)', getCurrentTargetHours()
+      ].map(csvEscape).join(',');
+
+      const header = ['날짜','체중(kg)','체중변화(kg)','단식시간(h)','단식일수(일)','수분(ml)','아침','점심','저녁','간식','운동','배설','실수','메모'];
+      const rows = [metaRow, header.join(',')];
       sorted.forEach(date => {
         const w = getDayWeight(date);
+        const wc = getDayWeightChange(date);
         const fh = getDayFastHours(date);
+        const fd = getDayFastDayNum(date);
         const water = getDayWaterTotal(date);
         const byCat = cid => state.entries.filter(e => e.date === date && e.category === cid).map(e => e.text).join(' / ');
         rows.push([
-          date, w !== null ? w : '', fh > 0 ? fh.toFixed(1) : '', water > 0 ? water : '',
+          date,
+          w !== null ? w : '',
+          wc !== null ? (wc > 0 ? `+${wc}` : `${wc}`) : '',
+          fh > 0 ? fh.toFixed(1) : '',
+          fd !== null ? fd : '',
+          water > 0 ? water : '',
           byCat('breakfast'), byCat('lunch'), byCat('dinner'), byCat('snack'),
           byCat('exercise'), byCat('bowel'), byCat('mistake'), state.dayMemos[date] || ''
         ].map(csvEscape).join(','));
       });
       downloadBlob('\uFEFF' + rows.join('\n'), `bodylab-export-${toDateKey(new Date())}.csv`, 'text/csv;charset=utf-8;');
-      showToast('📊 엑셀 호환 CSV 파일을 저장했습니다');
+      showToast('📊 목표설정·단식·체중변화·일수가 포함된 CSV를 저장했습니다');
     }
 
     function resetAllData() {
@@ -3397,13 +3957,18 @@
        Bulk Import (CSV / Paste / Monthly Spreadsheet)
        ========================================================= */
     function downloadCsvTemplate() {
+      const h = state.settings.height || 170;
+      const tw = state.settings.targetWeight || 65;
+      const wg = state.settings.waterGoal || 2000;
+      const fh = getCurrentTargetHours();
       const lines = [
-        '날짜,체중,단식시간,수분(ml),아침,점심,저녁,간식,운동,배설,실수,메모',
-        '2023-05-01,68.5,16,2000,사과 반개,현미밥과 생선구이,닭가슴살 샐러드,아몬드 10알,빠르게 걷기 40분,오전 1회,,컨디션 좋음',
-        '2023-05-02,68.2,17.5,2200,블랙커피,비빔밥,두부부침,,스쿼트 20분,1회,밤 10시 과자,야식 주의'
+        `#목표설정,키(cm),${h},목표체중(kg),${tw},수분목표(ml),${wg},목표단식(h),${fh}`,
+        '날짜,체중(kg),체중변화(kg),단식시간(h),단식일수(일),수분(ml),아침,점심,저녁,간식,운동,배설,실수,메모',
+        '2023-05-01,68.5,0,16,1,2000,사과 반개,현미밥과 생선구이,닭가슴살 샐러드,아몬드 10알,빠르게 걷기 40분,오전 1회,,컨디션 좋음',
+        '2023-05-02,68.2,-0.3,17.5,2,2200,블랙커피,비빔밥,두부부침,,스쿼트 20분,1회,밤 10시 과자,야식 주의'
       ];
       downloadBlob('\uFEFF' + lines.join('\n'), 'bodylab-template.csv', 'text/csv;charset=utf-8;');
-      showToast('📄 CSV 양식을 다운로드했습니다');
+      showToast('📄 신체목표·단식시간·체중변화·단식일수 포함 CSV 양식을 저장했습니다');
     }
 
     function parseDelimitedLine(line, sep) {
@@ -3424,56 +3989,217 @@
       return res;
     }
 
+    function tryParseGoalMetaLine(line, cols) {
+      const cleaned = line.replace(/^\uFEFF/, '').trim();
+      const lower = cleaned.toLowerCase();
+      const isGoalLine = cleaned.startsWith('#') ||
+        /(목표설정|신체목표|목표\s*체중|수분\s*목표|목표\s*단식|키\s*[:=(])/.test(lower);
+      if (!isGoalLine) return false;
+      // Ignore regular data table header row starting with 날짜
+      if (cols[0] && /^(날짜|일자|date)$/i.test(cols[0].replace(/^\uFEFF/, '').trim())) return false;
+
+      let updated = false;
+      // Pattern 1: Pair cells like [#목표설정, 키(cm), 170, 목표체중(kg), 65, ...]
+      for (let i = 0; i < cols.length - 1; i++) {
+        const key = (cols[i] || '').replace(/\s+/g, '');
+        const val = parseFlexibleNumber(cols[i + 1]);
+        if (isNaN(val)) continue;
+        if (/^(키|신장)/.test(key) && val >= 50 && val <= 250) { state.settings.height = val; updated = true; }
+        else if (/목표체중/.test(key) && val >= 20 && val <= 300) { state.settings.targetWeight = val; updated = true; }
+        else if (/수분목표/.test(key) && val >= 200 && val <= 10000) { state.settings.waterGoal = Math.round(val); updated = true; }
+        else if (/(목표단식|단식목표|단식플랜)/.test(key) && val >= 1 && val <= 168) { applyTargetFastHoursSetting(val); updated = true; }
+      }
+      // Pattern 2: Inline key:value text (e.g. "키: 170, 목표체중: 65, 수분목표: 2000, 목표단식: 16")
+      const kvPatterns = [
+        [/(?:키|신장)[^0-9]*([0-9]+(?:\.[0-9]+)?)/, v => { if (v >= 50 && v <= 250) { state.settings.height = v; updated = true; } }],
+        [/목표\s*체중[^0-9]*([0-9]+(?:\.[0-9]+)?)/, v => { if (v >= 20 && v <= 300) { state.settings.targetWeight = v; updated = true; } }],
+        [/수분\s*목표[^0-9]*([0-9,]+(?:\.[0-9]+)?)/, v => { if (v >= 200 && v <= 10000) { state.settings.waterGoal = Math.round(v); updated = true; } }],
+        [/(?:목표\s*단식|단식\s*목표)[^0-9]*([0-9]+(?:\.[0-9]+)?)/, v => { if (v >= 1 && v <= 168) { applyTargetFastHoursSetting(v); updated = true; } }]
+      ];
+      kvPatterns.forEach(([rx, fn]) => {
+        const m = cleaned.match(rx);
+        if (m) fn(parseFloat(m[1].replace(/,/g, '')));
+      });
+      return updated;
+    }
+
+    function detectBulkHeaderMap(cols) {
+      const first = (cols[0] || '').replace(/^\uFEFF/, '').trim().toLowerCase();
+      if (!/(날짜|일자|date)/.test(first)) return null;
+      const map = {
+        date: 0, weight: -1, weightChange: -1, fastHours: -1, fastDays: -1,
+        water: -1, breakfast: -1, lunch: -1, dinner: -1, snack: -1,
+        exercise: -1, bowel: -1, mistake: -1, memo: -1
+      };
+      cols.forEach((rawCol, idx) => {
+        const c = String(rawCol || '').replace(/\s+/g, '').toLowerCase();
+        if (idx === 0 || /(날짜|일자|date)/.test(c)) { map.date = idx; }
+        else if (/(체중변화|변화량|증감|체중차|weightchange)/.test(c)) { map.weightChange = idx; }
+        else if (/(체중|몸무게|weight)/.test(c)) { map.weight = idx; }
+        else if (/(단식일수|일수|일차|누적일|fastday)/.test(c)) { map.fastDays = idx; }
+        else if (/(단식시간|단식|공복|fast)/.test(c)) { map.fastHours = idx; }
+        else if (/(수분|물|water)/.test(c)) { map.water = idx; }
+        else if (/아침/.test(c)) { map.breakfast = idx; }
+        else if (/점심/.test(c)) { map.lunch = idx; }
+        else if (/저녁/.test(c)) { map.dinner = idx; }
+        else if (/간식/.test(c)) { map.snack = idx; }
+        else if (/운동/.test(c)) { map.exercise = idx; }
+        else if (/(배설|배변)/.test(c)) { map.bowel = idx; }
+        else if (/(실수|야식)/.test(c)) { map.mistake = idx; }
+        else if (/(메모|비고|노트|memo)/.test(c)) { map.memo = idx; }
+      });
+      return map;
+    }
+
     function importBulkRows(rawText, mode = 'merge') {
-      const lines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
-      let importedDays = 0;
+      const cleanedText = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r/g, '');
+      const lines = cleanedText.split('\n').map(l => l.trim()).filter(Boolean);
+
+      // Default 14-column mapping
+      let colMap = {
+        date: 0, weight: 1, weightChange: 2, fastHours: 3, fastDays: 4,
+        water: 5, breakfast: 6, lunch: 7, dinner: 8, snack: 9,
+        exercise: 10, bowel: 11, mistake: 12, memo: 13
+      };
+
+      const stats = { days: 0, goalsUpdated: false, fasts: 0, weights: 0, weightChanges: 0, fastDays: 0 };
+
       lines.forEach(line => {
         const sep = line.includes('\t') ? '\t' : ',';
         const cols = parseDelimitedLine(line, sep);
-        const dateRaw = (cols[0] || '').replace(/[./]/g, '-');
-        if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(dateRaw)) return;
-        const [y, m, d] = dateRaw.split('-');
-        const dateStr = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
 
-        const hasExisting = state.entries.some(e => e.date === dateStr) || state.weights.some(w => w.date === dateStr) || getDayFasts(dateStr).length > 0;
+        // 1. Check goal settings meta line
+        if (tryParseGoalMetaLine(line, cols)) {
+          stats.goalsUpdated = true;
+          return;
+        }
+
+        // 2. Check header row (auto-supports both 12-col legacy & 14-col new formats)
+        const detected = detectBulkHeaderMap(cols);
+        if (detected) {
+          colMap = detected;
+          return;
+        }
+
+        // 3. Parse flexible date
+        const dateStr = parseFlexibleDate(cols[colMap.date]);
+        if (!dateStr) return;
+
+        const hasExisting = state.entries.some(e => e.date === dateStr) ||
+          state.weights.some(w => w.date === dateStr) ||
+          getDayFasts(dateStr).length > 0 ||
+          state.dayWeightChanges[dateStr] !== undefined ||
+          state.dayFastDays[dateStr] !== undefined;
         if (mode === 'skip' && hasExisting) return;
+
         if (mode === 'overwrite') {
           state.entries = state.entries.filter(e => e.date !== dateStr);
           state.weights = state.weights.filter(w => w.date !== dateStr);
           state.fasts = state.fasts.filter(f => toDateKey(new Date(f.endMs)) !== dateStr);
+          delete state.dayWeightChanges[dateStr];
+          delete state.dayFastDays[dateStr];
+          delete state.dayMemos[dateStr];
         }
 
-        const weight = parseFloat(cols[1]);
-        if (!isNaN(weight) && weight > 0) {
+        const getCol = idx => (idx >= 0 && idx < cols.length) ? (cols[idx] || '').trim() : '';
+
+        // Weight (kg)
+        const weight = parseFlexibleNumber(getCol(colMap.weight));
+        if (!isNaN(weight) && weight > 0 && weight < 400) {
           const wi = state.weights.findIndex(w => w.date === dateStr);
           if (wi >= 0) state.weights[wi].kg = weight;
           else state.weights.push({ date: dateStr, kg: weight });
+          stats.weights++;
         }
-        const fastH = parseFloat(cols[2]);
-        if (!isNaN(fastH) && fastH > 0) {
+
+        // Weight Change (kg, supports +/-/0)
+        const wcRaw = getCol(colMap.weightChange);
+        if (wcRaw !== '') {
+          const wc = parseFlexibleNumber(wcRaw);
+          if (!isNaN(wc) && Math.abs(wc) < 100) {
+            state.dayWeightChanges[dateStr] = Number(wc.toFixed(2));
+            stats.weightChanges++;
+          }
+        }
+
+        // Fasting Hours (supports 16, 16.5, 16:30, 16시간 30분)
+        const fastH = parseDurationHours(getCol(colMap.fastHours));
+        if (!isNaN(fastH) && fastH > 0 && fastH <= 168) {
+          // Avoid duplicating bulk-imported fast on the same date during merge
+          state.fasts = state.fasts.filter(f => !(toDateKey(new Date(f.endMs)) === dateStr && (f.planName === '일괄입력' || f.planName === '표입력')));
           const endMs = new Date(dateStr + 'T12:00:00').getTime();
-          state.fasts.push({ id: uid(), startMs: endMs - fastH * 3600000, endMs, targetHours: getCurrentTargetHours(), planName: '일괄입력' });
+          state.fasts.push({
+            id: uid(),
+            startMs: endMs - Math.round(fastH * 3600000),
+            endMs,
+            targetHours: getCurrentTargetHours(),
+            planName: '일괄입력'
+          });
+          stats.fasts++;
         }
-        const water = parseInt(cols[3], 10);
+
+        // Fasting Days (일수 / N일차)
+        const fdRaw = getCol(colMap.fastDays);
+        if (fdRaw !== '') {
+          const fd = Math.round(parseFlexibleNumber(fdRaw));
+          if (!isNaN(fd) && fd > 0) {
+            state.dayFastDays[dateStr] = fd;
+            stats.fastDays++;
+          }
+        }
+
+        // Water (ml)
+        const water = parseWaterMl(getCol(colMap.water));
         if (!isNaN(water) && water > 0) {
+          state.entries = state.entries.filter(e => !(e.date === dateStr && e.category === 'water' && e.time === '12:00'));
           state.entries.push({ id: uid(), date: dateStr, time: '12:00', category: 'water', amount: water, text: `물 ${water}ml` });
         }
+
+        // 7 Food / Lifestyle Categories
         const catMap = [
-          [4, 'breakfast', '08:00'], [5, 'lunch', '12:30'], [6, 'dinner', '18:30'],
-          [7, 'snack', '15:30'], [8, 'exercise', '19:30'], [9, 'bowel', '09:00'], [10, 'mistake', '22:00']
+          [colMap.breakfast, 'breakfast', '08:00'],
+          [colMap.lunch, 'lunch', '12:30'],
+          [colMap.dinner, 'dinner', '18:30'],
+          [colMap.snack, 'snack', '15:30'],
+          [colMap.exercise, 'exercise', '19:30'],
+          [colMap.bowel, 'bowel', '09:00'],
+          [colMap.mistake, 'mistake', '22:00']
         ];
         catMap.forEach(([idx, cid, tm]) => {
-          const txt = (cols[idx] || '').trim();
-          if (txt) state.entries.push({ id: uid(), date: dateStr, time: tm, category: cid, text: txt });
+          const txt = getCol(idx);
+          if (txt) {
+            const exists = state.entries.some(e => e.date === dateStr && e.category === cid && e.text === txt);
+            if (!exists) state.entries.push({ id: uid(), date: dateStr, time: tm, category: cid, text: txt });
+          }
         });
-        if (cols[11]) state.dayMemos[dateStr] = cols[11].trim();
-        importedDays++;
+
+        // Memo
+        const memoTxt = getCol(colMap.memo);
+        if (memoTxt) state.dayMemos[dateStr] = memoTxt;
+
+        stats.days++;
       });
+
       saveState();
       populateYearSelects();
+      syncBulkProfileInputs();
+      renderSettingsTab();
+      updateTimerUI();
+      renderTimerQuickWidgets();
       renderCalendarTab();
       renderDailyTab();
-      return importedDays;
+      renderStatsTab();
+      renderBulkTable();
+      return stats;
+    }
+
+    function formatImportSummaryText(stats) {
+      const parts = [];
+      if (stats.goalsUpdated) parts.push('신체·목표설정 반영');
+      if (stats.days > 0) {
+        parts.push(`${stats.days}일 저장 (단식시간 ${stats.fasts}건 · 단식일수 ${stats.fastDays}건 · 체중 ${stats.weights}건 · 체중변화 ${stats.weightChanges}건)`);
+      }
+      return parts.join(' / ');
     }
 
     function handleCsvFileUpload(event) {
@@ -3482,8 +4208,16 @@
       const mode = document.getElementById('csvImportMode').value;
       const reader = new FileReader();
       reader.onload = e => {
-        const cnt = importBulkRows(e.target.result || '', mode);
-        showToast(cnt > 0 ? `✅ ${cnt}일치 데이터를 일괄 저장했습니다!` : '유효한 날짜(YYYY-MM-DD) 행을 찾지 못했습니다');
+        const stats = importBulkRows(e.target.result || '', mode);
+        const sumEl = document.getElementById('csvImportSummary');
+        if (stats.days > 0 || stats.goalsUpdated) {
+          const msg = `✅ ${formatImportSummaryText(stats)}`;
+          if (sumEl) { sumEl.textContent = msg; sumEl.style.display = 'block'; }
+          showToast(msg);
+        } else {
+          if (sumEl) sumEl.style.display = 'none';
+          showToast('유효한 날짜(YYYY-MM-DD) 또는 목표설정 행을 찾지 못했습니다');
+        }
         event.target.value = '';
       };
       reader.readAsText(file, 'utf-8');
@@ -3492,35 +4226,53 @@
     function importPastedBulkText() {
       const txt = document.getElementById('bulkPasteText').value;
       if (!txt.trim()) { showToast('붙여넣은 내용이 없습니다'); return; }
-      const cnt = importBulkRows(txt, 'merge');
-      if (cnt > 0) {
+      const stats = importBulkRows(txt, 'merge');
+      const sumEl = document.getElementById('pasteImportSummary');
+      if (stats.days > 0 || stats.goalsUpdated) {
+        const msg = `✅ ${formatImportSummaryText(stats)}`;
         document.getElementById('bulkPasteText').value = '';
-        showToast(`✅ ${cnt}일치 데이터를 저장했습니다!`);
+        if (sumEl) { sumEl.textContent = msg; sumEl.style.display = 'block'; }
+        showToast(msg);
       } else {
-        showToast('날짜(YYYY-MM-DD) 형식을 확인해 주세요');
+        if (sumEl) sumEl.style.display = 'none';
+        showToast('날짜 형식(YYYY-MM-DD) 또는 목표설정 행을 확인해 주세요');
       }
     }
 
     function renderBulkTable() {
-      const y = parseInt(document.getElementById('bulkYearSelect').value, 10) || calViewYear;
-      const m = parseInt(document.getElementById('bulkMonthSelect').value, 10) || calViewMonth;
+      const yEl = document.getElementById('bulkYearSelect');
+      const mEl = document.getElementById('bulkMonthSelect');
+      const y = parseInt(yEl && yEl.value, 10) || calViewYear;
+      const m = parseInt(mEl && mEl.value, 10) || calViewMonth;
       const daysInMonth = new Date(y, m, 0).getDate();
       const tbody = document.getElementById('bulkTableBody');
+      if (!tbody) return;
 
       let html = '';
       for (let d = 1; d <= daysInMonth; d++) {
         const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const w = getDayWeight(dateStr);
+        const wcExplicit = getDayWeightChange(dateStr, true);
+        const wcAuto = getDayWeightChange(dateStr, false);
         const fh = getDayFastHours(dateStr);
+        const fdExplicit = getDayFastDayNum(dateStr, true);
+        const fdAuto = getDayFastDayNum(dateStr, false);
         const water = getDayWaterTotal(dateStr);
         const catTxt = cid => state.entries.filter(e => e.date === dateStr && e.category === cid).map(e => e.text).join(' / ');
         const memo = state.dayMemos[dateStr] || '';
+
+        const wcVal = wcExplicit !== null ? (wcExplicit > 0 ? `+${wcExplicit}` : `${wcExplicit}`) : '';
+        const wcPh = (wcExplicit === null && wcAuto !== null) ? (wcAuto > 0 ? `+${wcAuto}` : `${wcAuto}`) : '±0.0';
+        const fdVal = fdExplicit !== null ? fdExplicit : '';
+        const fdPh = (fdExplicit === null && fdAuto !== null) ? `${fdAuto}일` : '일수';
 
         html += `
           <tr data-date="${dateStr}">
             <td style="font-weight:800; background:var(--bg-subtle);">${m}/${d}</td>
             <td><input data-f="weight" type="number" step="0.1" value="${w !== null ? w : ''}" /></td>
-            <td><input data-f="fast" type="number" step="0.5" value="${fh > 0 ? fh.toFixed(1) : ''}" /></td>
+            <td><input data-f="weightChange" type="text" placeholder="${wcPh}" value="${wcVal}" /></td>
+            <td><input data-f="fast" type="text" placeholder="h" value="${fh > 0 ? fh.toFixed(1) : ''}" /></td>
+            <td><input data-f="fastDays" type="number" min="1" placeholder="${fdPh}" value="${fdVal}" /></td>
             <td><input data-f="water" type="number" step="100" value="${water > 0 ? water : ''}" /></td>
             <td><input data-f="breakfast" value="${escapeHtml(catTxt('breakfast'))}" /></td>
             <td><input data-f="lunch" value="${escapeHtml(catTxt('lunch'))}" /></td>
@@ -3537,51 +4289,132 @@
     }
 
     function saveBulkTable() {
+      // Save body & goal settings synced in bulk tab as well
+      saveBulkProfileSettings(true);
+
       const rows = document.querySelectorAll('#bulkTableBody tr');
-      let savedCount = 0;
+      let savedDays = 0, fastSaved = 0, weightSaved = 0, changeSaved = 0, fastDaySaved = 0;
+
       rows.forEach(tr => {
         const dateStr = tr.getAttribute('data-date');
         const getVal = f => (tr.querySelector(`input[data-f="${f}"]`).value || '').trim();
 
-        const wVal = parseFloat(getVal('weight'));
-        const fVal = parseFloat(getVal('fast'));
-        const waterVal = parseInt(getVal('water'), 10);
+        const wRaw = getVal('weight');
+        const wcRaw = getVal('weightChange');
+        const fRaw = getVal('fast');
+        const fdRaw = getVal('fastDays');
+        const waterRaw = getVal('water');
         const memoVal = getVal('memo');
         const cats = ['breakfast','lunch','dinner','snack','exercise','bowel','mistake'];
-        const hasAny = !isNaN(wVal) || !isNaN(fVal) || !isNaN(waterVal) || memoVal || cats.some(c => getVal(c));
-        if (!hasAny) return;
 
-        // Replace this day's entries from table
-        if (!isNaN(wVal) && wVal > 0) {
+        const wVal = parseFlexibleNumber(wRaw);
+        const wcVal = parseFlexibleNumber(wcRaw);
+        const fVal = parseDurationHours(fRaw);
+        const fdVal = parseInt(fdRaw, 10);
+        const waterVal = parseWaterMl(waterRaw);
+
+        const prevW = getDayWeight(dateStr);
+        const prevWc = getDayWeightChange(dateStr, true);
+        const prevF = getDayFastHours(dateStr);
+        const prevFd = getDayFastDayNum(dateStr, true);
+        const prevWater = getDayWaterTotal(dateStr);
+        const prevMemo = state.dayMemos[dateStr] || '';
+
+        const hasInput = wRaw !== '' || wcRaw !== '' || fRaw !== '' || fdRaw !== '' || waterRaw !== '' || memoVal !== '' || cats.some(c => getVal(c) !== '');
+        const hadExisting = prevW !== null || prevWc !== null || prevF > 0 || prevFd !== null || prevWater > 0 || prevMemo !== '' ||
+          cats.some(c => state.entries.some(e => e.date === dateStr && e.category === c));
+        if (!hasInput && !hadExisting) return;
+
+        let rowTouched = false;
+
+        // Weight
+        if (wRaw === '') {
+          if (prevW !== null) { state.weights = state.weights.filter(w => w.date !== dateStr); rowTouched = true; }
+        } else if (!isNaN(wVal) && wVal > 0) {
           const wi = state.weights.findIndex(w => w.date === dateStr);
           if (wi >= 0) state.weights[wi].kg = wVal;
           else state.weights.push({ date: dateStr, kg: wVal });
+          weightSaved++; rowTouched = true;
         }
-        if (!isNaN(fVal) && fVal > 0 && Math.abs(fVal - getDayFastHours(dateStr)) > 0.05) {
-          state.fasts = state.fasts.filter(f => toDateKey(new Date(f.endMs)) !== dateStr);
-          const endMs = new Date(dateStr + 'T12:00:00').getTime();
-          state.fasts.push({ id: uid(), startMs: endMs - fVal * 3600000, endMs, targetHours: getCurrentTargetHours(), planName: '표입력' });
+
+        // Weight Change
+        if (wcRaw === '') {
+          if (prevWc !== null) { delete state.dayWeightChanges[dateStr]; rowTouched = true; }
+        } else if (!isNaN(wcVal)) {
+          state.dayWeightChanges[dateStr] = Number(wcVal.toFixed(2));
+          changeSaved++; rowTouched = true;
         }
-        if (!isNaN(waterVal) && waterVal !== getDayWaterTotal(dateStr)) {
+
+        // Fasting Hours
+        if (fRaw === '' || (!isNaN(fVal) && fVal <= 0)) {
+          if (prevF > 0) {
+            state.fasts = state.fasts.filter(f => toDateKey(new Date(f.endMs)) !== dateStr);
+            rowTouched = true;
+          }
+        } else if (!isNaN(fVal) && fVal > 0) {
+          if (Math.abs(fVal - prevF) > 0.01) {
+            state.fasts = state.fasts.filter(f => toDateKey(new Date(f.endMs)) !== dateStr);
+            const endMs = new Date(dateStr + 'T12:00:00').getTime();
+            state.fasts.push({
+              id: uid(),
+              startMs: endMs - Math.round(fVal * 3600000),
+              endMs,
+              targetHours: getCurrentTargetHours(),
+              planName: '표입력'
+            });
+          }
+          fastSaved++; rowTouched = true;
+        }
+
+        // Fasting Days
+        if (fdRaw === '') {
+          if (prevFd !== null) { delete state.dayFastDays[dateStr]; rowTouched = true; }
+        } else if (!isNaN(fdVal) && fdVal > 0) {
+          state.dayFastDays[dateStr] = fdVal;
+          fastDaySaved++; rowTouched = true;
+        }
+
+        // Water
+        if (waterRaw === '' || (!isNaN(waterVal) && waterVal <= 0)) {
+          if (prevWater > 0) {
+            state.entries = state.entries.filter(e => !(e.date === dateStr && e.category === 'water'));
+            rowTouched = true;
+          }
+        } else if (!isNaN(waterVal) && waterVal !== prevWater) {
           state.entries = state.entries.filter(e => !(e.date === dateStr && e.category === 'water'));
-          if (waterVal > 0) state.entries.push({ id: uid(), date: dateStr, time: '12:00', category: 'water', amount: waterVal, text: `물 ${waterVal}ml` });
+          state.entries.push({ id: uid(), date: dateStr, time: '12:00', category: 'water', amount: waterVal, text: `물 ${waterVal}ml` });
+          rowTouched = true;
         }
+
+        // 7 Categories
         cats.forEach(cid => {
           const txt = getVal(cid);
           const curTxt = state.entries.filter(e => e.date === dateStr && e.category === cid).map(e => e.text).join(' / ');
           if (txt !== curTxt) {
             state.entries = state.entries.filter(e => !(e.date === dateStr && e.category === cid));
             if (txt) state.entries.push({ id: uid(), date: dateStr, time: '12:00', category: cid, text: txt });
+            rowTouched = true;
           }
         });
-        if (memoVal) state.dayMemos[dateStr] = memoVal;
-        else delete state.dayMemos[dateStr];
-        savedCount++;
+
+        // Memo
+        if (memoVal !== prevMemo) {
+          if (memoVal) state.dayMemos[dateStr] = memoVal;
+          else delete state.dayMemos[dateStr];
+          rowTouched = true;
+        }
+
+        if (rowTouched) savedDays++;
       });
+
       saveState();
+      renderBulkTable();
       renderCalendarTab();
       renderDailyTab();
-      showToast(`💾 ${savedCount}일치 표 내용을 저장했습니다!`);
+      renderTimerQuickWidgets();
+      renderStatsTab();
+      renderSettingsTab();
+      showToast(`💾 목표설정 + ${savedDays}일 저장 (단식 ${fastSaved} · 일수 ${fastDaySaved} · 체중 ${weightSaved} · 변화 ${changeSaved})`);
     }
 
     /* =========================================================
